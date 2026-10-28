@@ -14,10 +14,96 @@ try {
 }
 
 $action = $_GET['action'] ?? '';
+$uploadDir = __DIR__ . '/uploads/';
+
+/**
+ * Automatically resizes and compresses any uploaded image to under 1MB (~150-300KB)
+ */
+function processAndSaveImage($sourcePath, $destinationPath, $maxDim = 1200, $quality = 75) {
+    $info = @getimagesize($sourcePath);
+    if (!$info) {
+        return move_uploaded_file($sourcePath, $destinationPath);
+    }
+
+    $mime = $info['mime'];
+    $srcImg = null;
+
+    switch ($mime) {
+        case 'image/jpeg':
+            $srcImg = @imagecreatefromjpeg($sourcePath);
+            break;
+        case 'image/png':
+            $srcImg = @imagecreatefrompng($sourcePath);
+            break;
+        case 'image/webp':
+            if (function_exists('imagecreatefromwebp')) {
+                $srcImg = @imagecreatefromwebp($sourcePath);
+            }
+            break;
+    }
+
+    if (!$srcImg) {
+        $data = @file_get_contents($sourcePath);
+        if ($data) {
+            $srcImg = @imagecreatefromstring($data);
+        }
+    }
+
+    if (!$srcImg) {
+        return move_uploaded_file($sourcePath, $destinationPath);
+    }
+
+    // Correct EXIF orientation for mobile camera snapshots
+    if (function_exists('exif_read_data') && ($mime === 'image/jpeg')) {
+        $exif = @exif_read_data($sourcePath);
+        if (!empty($exif['Orientation'])) {
+            switch ($exif['Orientation']) {
+                case 3:
+                    $srcImg = imagerotate($srcImg, 180, 0);
+                    break;
+                case 6:
+                    $srcImg = imagerotate($srcImg, -90, 0);
+                    break;
+                case 8:
+                    $srcImg = imagerotate($srcImg, 90, 0);
+                    break;
+            }
+        }
+    }
+
+    $origW = imagesx($srcImg);
+    $origH = imagesy($srcImg);
+
+    if ($origW > $maxDim || $origH > $maxDim) {
+        if ($origW > $origH) {
+            $newW = $maxDim;
+            $newH = (int)round(($origH * $maxDim) / $origW);
+        } else {
+            $newH = $maxDim;
+            $newW = (int)round(($origW * $maxDim) / $origH);
+        }
+    } else {
+        $newW = $origW;
+        $newH = $origH;
+    }
+
+    $destImg = imagecreatetruecolor($newW, $newH);
+
+    $white = imagecolorallocate($destImg, 255, 255, 255);
+    imagefilledrectangle($destImg, 0, 0, $newW, $newH, $white);
+
+    imagecopyresampled($destImg, $srcImg, 0, 0, 0, 0, $newW, $newH, $origW, $origH);
+
+    $saved = imagejpeg($destImg, $destinationPath, $quality);
+
+    imagedestroy($srcImg);
+    imagedestroy($destImg);
+
+    return $saved;
+}
 
 function calculateAgeDisplay($birthdate, $hasYear) {
     if (!$birthdate) return null;
-    $parts = explode('-', $birthdate);
     $monthName = date('M j', strtotime($birthdate));
 
     if (!$hasYear) {
@@ -35,7 +121,7 @@ function calculateAgeDisplay($birthdate, $hasYear) {
     }
 }
 
-// 1. DASHBOARD DATA WITH CONTEXTUAL READINESS
+// 1. DASHBOARD DATA
 if ($action === 'get_dashboard') {
     $year = (int)($_GET['year'] ?? 2026);
 
@@ -56,8 +142,6 @@ if ($action === 'get_dashboard') {
     }
 
     // Fetch all events for selected year
-    // In the missing_gifts calculation query inside get_dashboard:
-    // Change WHERE p.is_abroad = 0 so they do not flag as "missing gift"
     $eventsStmt = $pdo->prepare("
         SELECT e.*,
                COUNT(DISTINCT CASE WHEN p.is_abroad = 0 THEN p.id END) as total_target,
@@ -74,7 +158,7 @@ if ($action === 'get_dashboard') {
 
     // Fetch People and Gifts
     $peopleStmt = $pdo->query("
-        SELECT p.*, GROUP_CONCAT(g.name SEPARATOR ', ') as group_names
+        SELECT p.*, GROUP_CONCAT(DISTINCT g.name SEPARATOR ', ') as group_names
         FROM people p
         LEFT JOIN person_groups pg ON p.id = pg.person_id
         LEFT JOIN groups g ON pg.group_id = g.id
@@ -97,7 +181,7 @@ if ($action === 'get_dashboard') {
         return $p;
     }, $peopleRaw);
 
-    // Contextual Event Readiness Calculation
+    // Event calculation
     $events = array_map(function($evt) use ($people, $year) {
         $title = strtolower($evt['title']);
         $targetPeople = [];
@@ -121,7 +205,6 @@ if ($action === 'get_dashboard') {
                 return !empty($p['birthdate']);
             });
         } else {
-            // Custom event: targets people who have gifts assigned to this event
             $targetPeople = array_filter($people, function($p) use ($evt) {
                 foreach ($p['gifts'] as $g) {
                     if ($g['event_id'] == $evt['id']) return true;
@@ -147,7 +230,6 @@ if ($action === 'get_dashboard') {
         return $evt;
     }, $eventsRaw);
 
-    // Stash & Groups
     $stash = $pdo->query("SELECT * FROM gifts WHERE person_id IS NULL ORDER BY id DESC")->fetchAll() ?: [];
     $groups = $pdo->query("SELECT id, name FROM groups ORDER BY name ASC")->fetchAll() ?: [];
 
@@ -155,50 +237,135 @@ if ($action === 'get_dashboard') {
     exit;
 }
 
-    // 2. SAVE PERSON (With Relationship & Birth Year Option)
-    if ($action === 'save_person') {
-        $id = !empty($_POST['id']) ? (int)$_POST['id'] : null;
-        $name = trim($_POST['full_name'] ?? '');
-        $relationship = trim($_POST['relationship'] ?? 'Friend');
-        $dob = !empty($_POST['birthdate']) ? $_POST['birthdate'] : null;
-        $hasYear = isset($_POST['birthdate_has_year']) ? (int)$_POST['birthdate_has_year'] : 1;
-        $isAbroad = isset($_POST['is_abroad']) ? (int)$_POST['is_abroad'] : 0;
-        $notes = !empty($_POST['notes']) ? $_POST['notes'] : null;
-        $groupList = json_decode($_POST['groups'] ?? '[]', true) ?: ['General'];
-    
-        if (empty($name)) {
-            echo json_encode(['error' => 'Name is required']);
-            exit;
-        }
-    
-        if ($id) {
-            $stmt = $pdo->prepare("UPDATE people SET full_name = ?, relationship = ?, birthdate = ?, birthdate_has_year = ?, is_abroad = ?, notes = ? WHERE id = ?");
-            $stmt->execute([$name, $relationship, $dob, $hasYear, $isAbroad, $notes, $id]);
-            $personId = $id;
-            $pdo->prepare("DELETE FROM person_groups WHERE person_id = ?")->execute([$personId]);
-        } else {
-            $stmt = $pdo->prepare("INSERT INTO people (full_name, relationship, birthdate, birthdate_has_year, is_abroad, notes) VALUES (?, ?, ?, ?, ?, ?)");
-            $stmt->execute([$name, $relationship, $dob, $hasYear, $isAbroad, $notes]);
-            $personId = $pdo->lastInsertId();
-        }
-    
-        foreach ($groupList as $gName) {
-            $gName = trim($gName);
-            if (empty($gName)) continue;
-            $pdo->prepare("INSERT IGNORE INTO groups (name) VALUES (?)")->execute([$gName]);
-            $getG = $pdo->prepare("SELECT id FROM groups WHERE name = ?");
-            $getG->execute([$gName]);
-            $groupId = $getG->fetchColumn();
-            if ($groupId) {
-                $pdo->prepare("INSERT IGNORE INTO person_groups (person_id, group_id) VALUES (?, ?)")->execute([$personId, $groupId]);
-            }
-        }
-    
-        echo json_encode(['success' => true]);
+// 2. SAVE PERSON
+if ($action === 'save_person') {
+    $id = !empty($_POST['id']) ? (int)$_POST['id'] : null;
+    $name = trim($_POST['full_name'] ?? '');
+    $relationship = trim($_POST['relationship'] ?? 'Friend');
+    $dob = !empty($_POST['birthdate']) ? $_POST['birthdate'] : null;
+    $hasYear = isset($_POST['birthdate_has_year']) ? (int)$_POST['birthdate_has_year'] : 1;
+    $isAbroad = isset($_POST['is_abroad']) ? (int)$_POST['is_abroad'] : 0;
+    $notes = !empty($_POST['notes']) ? $_POST['notes'] : null;
+    $groupList = json_decode($_POST['groups'] ?? '[]', true) ?: ['General'];
+
+    if (empty($name)) {
+        echo json_encode(['error' => 'Name is required']);
         exit;
     }
 
-// 3. EVENT ENDPOINTS
+    if ($id) {
+        $stmt = $pdo->prepare("UPDATE people SET full_name = ?, relationship = ?, birthdate = ?, birthdate_has_year = ?, is_abroad = ?, notes = ? WHERE id = ?");
+        $stmt->execute([$name, $relationship, $dob, $hasYear, $isAbroad, $notes, $id]);
+        $personId = $id;
+        $pdo->prepare("DELETE FROM person_groups WHERE person_id = ?")->execute([$personId]);
+    } else {
+        $stmt = $pdo->prepare("INSERT INTO people (full_name, relationship, birthdate, birthdate_has_year, is_abroad, notes) VALUES (?, ?, ?, ?, ?, ?)");
+        $stmt->execute([$name, $relationship, $dob, $hasYear, $isAbroad, $notes]);
+        $personId = $pdo->lastInsertId();
+    }
+
+    foreach ($groupList as $gName) {
+        $gName = trim($gName);
+        if (empty($gName)) continue;
+        $pdo->prepare("INSERT IGNORE INTO groups (name) VALUES (?)")->execute([$gName]);
+        $getG = $pdo->prepare("SELECT id FROM groups WHERE name = ?");
+        $getG->execute([$gName]);
+        $groupId = $getG->fetchColumn();
+        if ($groupId) {
+            $pdo->prepare("INSERT IGNORE INTO person_groups (person_id, group_id) VALUES (?, ?)")->execute([$personId, $groupId]);
+        }
+    }
+
+    echo json_encode(['success' => true]);
+    exit;
+}
+
+// 3. MERGE PEOPLE ENDPOINT
+if ($action === 'merge_people') {
+    $sourceId = (int)($_POST['source_person_id'] ?? 0);
+    $targetId = (int)($_POST['target_person_id'] ?? 0);
+
+    if (!$sourceId || !$targetId || $sourceId === $targetId) {
+        echo json_encode(['error' => 'Please select two different people to merge.']);
+        exit;
+    }
+
+    // Move all gifts from source to target
+    $pdo->prepare("UPDATE gifts SET person_id = ? WHERE person_id = ?")->execute([$targetId, $sourceId]);
+
+    // Copy groups from source to target without duplicates
+    $srcGroups = $pdo->prepare("SELECT group_id FROM person_groups WHERE person_id = ?");
+    $srcGroups->execute([$sourceId]);
+    $groupIds = $srcGroups->fetchAll(PDO::FETCH_COLUMN) ?: [];
+
+    foreach ($groupIds as $gid) {
+        $pdo->prepare("INSERT IGNORE INTO person_groups (person_id, group_id) VALUES (?, ?)")->execute([$targetId, $gid]);
+    }
+
+    // Merge notes and birthdate if target is missing them
+    $tStmt = $pdo->prepare("SELECT birthdate, notes FROM people WHERE id = ?");
+    $tStmt->execute([$targetId]);
+    $tData = $tStmt->fetch();
+
+    $sStmt = $pdo->prepare("SELECT birthdate, birthdate_has_year, notes FROM people WHERE id = ?");
+    $sStmt->execute([$sourceId]);
+    $sData = $sStmt->fetch();
+
+    if ($sData) {
+        $updates = [];
+        $params = [];
+        if (empty($tData['birthdate']) && !empty($sData['birthdate'])) {
+            $updates[] = "birthdate = ?";
+            $updates[] = "birthdate_has_year = ?";
+            $params[] = $sData['birthdate'];
+            $params[] = $sData['birthdate_has_year'];
+        }
+        if (empty($tData['notes']) && !empty($sData['notes'])) {
+            $updates[] = "notes = ?";
+            $params[] = $sData['notes'];
+        }
+        if (!empty($updates)) {
+            $params[] = $targetId;
+            $pdo->prepare("UPDATE people SET " . implode(', ', $updates) . " WHERE id = ?")->execute($params);
+        }
+    }
+
+    // Delete source person and their junction records
+    $pdo->prepare("DELETE FROM person_groups WHERE person_id = ?")->execute([$sourceId]);
+    $pdo->prepare("DELETE FROM people WHERE id = ?")->execute([$sourceId]);
+
+    echo json_encode(['success' => true]);
+    exit;
+}
+
+// 4. MERGE GROUPS ENDPOINT
+if ($action === 'merge_groups') {
+    $sourceId = (int)($_POST['source_group_id'] ?? 0);
+    $targetId = (int)($_POST['target_group_id'] ?? 0);
+
+    if (!$sourceId || !$targetId || $sourceId === $targetId) {
+        echo json_encode(['error' => 'Please select two different groups to merge.']);
+        exit;
+    }
+
+    // Reassign all people in source group to target group
+    $stmt = $pdo->prepare("SELECT person_id FROM person_groups WHERE group_id = ?");
+    $stmt->execute([$sourceId]);
+    $members = $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+
+    foreach ($members as $pid) {
+        $pdo->prepare("INSERT IGNORE INTO person_groups (person_id, group_id) VALUES (?, ?)")->execute([$pid, $targetId]);
+    }
+
+    // Remove source group junctions and group row
+    $pdo->prepare("DELETE FROM person_groups WHERE group_id = ?")->execute([$sourceId]);
+    $pdo->prepare("DELETE FROM groups WHERE id = ?")->execute([$sourceId]);
+
+    echo json_encode(['success' => true]);
+    exit;
+}
+
+// 5. EVENT ENDPOINTS
 if ($action === 'add_event') {
     $title = trim($_POST['title'] ?? '');
     $date = !empty($_POST['event_date']) ? $_POST['event_date'] : null;
@@ -217,16 +384,22 @@ if ($action === 'delete_event') {
     exit;
 }
 
-// 4. DELETE PERSON
+// 6. DELETE PERSON
 if ($action === 'delete_person') {
-    $id = (int)$_POST['id'];
-    $pdo->prepare("DELETE FROM people WHERE id = ?")->execute([$id]);
-    echo json_encode(['success' => true]);
+    $id = (int)($_POST['id'] ?? 0);
+    if ($id > 0) {
+        $pdo->prepare("UPDATE gifts SET person_id = NULL WHERE person_id = ?")->execute([$id]);
+        $pdo->prepare("DELETE FROM person_groups WHERE person_id = ?")->execute([$id]);
+        $stmt = $pdo->prepare("DELETE FROM people WHERE id = ?");
+        $stmt->execute([$id]);
+        echo json_encode(['success' => true]);
+    } else {
+        echo json_encode(['error' => 'Invalid person ID']);
+    }
     exit;
 }
 
-// 5. SAVE GIFT
-// SAVE / UPDATE / ADD GIFT
+// 7. SAVE / UPDATE GIFT
 if ($action === 'save_gift' || $action === 'add_gift') {
     $id = !empty($_POST['id']) ? (int)$_POST['id'] : null;
     $person_id = !empty($_POST['person_id']) ? (int)$_POST['person_id'] : null;
@@ -237,6 +410,7 @@ if ($action === 'save_gift' || $action === 'add_gift') {
     $location = !empty($_POST['storage_location']) ? trim($_POST['storage_location']) : '';
     $price = (isset($_POST['price']) && $_POST['price'] !== '') ? (float)$_POST['price'] : 0.00;
     $year = !empty($_POST['year_given']) ? (int)$_POST['year_given'] : (int)date('Y');
+    $remove_image = isset($_POST['remove_image']) && $_POST['remove_image'] === '1';
 
     if (empty($item_name)) {
         http_response_code(400);
@@ -244,22 +418,72 @@ if ($action === 'save_gift' || $action === 'add_gift') {
         exit;
     }
 
+    $imagePath = null;
+    if (isset($_FILES['gift_image']) && $_FILES['gift_image']['error'] === UPLOAD_ERR_OK) {
+        $fileTmp = $_FILES['gift_image']['tmp_name'];
+        $fileSize = $_FILES['gift_image']['size'];
+
+        if ($fileSize > 12 * 1024 * 1024) {
+            http_response_code(400);
+            echo json_encode(['error' => 'Photo exceeds 12MB limit.']);
+            exit;
+        }
+
+        $newFileName = 'gift_' . uniqid('', true) . '.jpg';
+
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
+        }
+
+        $fullPath = $uploadDir . $newFileName;
+        if (processAndSaveImage($fileTmp, $fullPath, 1200, 75)) {
+            $imagePath = 'uploads/' . $newFileName;
+        } elseif (move_uploaded_file($fileTmp, $fullPath)) {
+            $imagePath = 'uploads/' . $newFileName;
+        }
+    }
+
     try {
         if ($id) {
-            // Update existing gift
-            $stmt = $pdo->prepare("
-                UPDATE gifts 
-                SET person_id = ?, event_id = ?, item_name = ?, category = ?, status = ?, storage_location = ?, price = ?, year_given = ? 
-                WHERE id = ?
-            ");
-            $stmt->execute([$person_id, $event_id, $item_name, $category, $status, $location, $price, $year, $id]);
+            $curStmt = $pdo->prepare("SELECT image_path FROM gifts WHERE id = ?");
+            $curStmt->execute([$id]);
+            $existing = $curStmt->fetch();
+
+            if (($imagePath || $remove_image) && !empty($existing['image_path'])) {
+                $oldFile = __DIR__ . '/' . $existing['image_path'];
+                if (file_exists($oldFile)) {
+                    @unlink($oldFile);
+                }
+            }
+
+            if ($imagePath) {
+                $stmt = $pdo->prepare("
+                    UPDATE gifts 
+                    SET person_id = ?, event_id = ?, item_name = ?, category = ?, status = ?, storage_location = ?, price = ?, year_given = ?, image_path = ? 
+                    WHERE id = ?
+                ");
+                $stmt->execute([$person_id, $event_id, $item_name, $category, $status, $location, $price, $year, $imagePath, $id]);
+            } elseif ($remove_image) {
+                $stmt = $pdo->prepare("
+                    UPDATE gifts 
+                    SET person_id = ?, event_id = ?, item_name = ?, category = ?, status = ?, storage_location = ?, price = ?, year_given = ?, image_path = NULL 
+                    WHERE id = ?
+                ");
+                $stmt->execute([$person_id, $event_id, $item_name, $category, $status, $location, $price, $year, $id]);
+            } else {
+                $stmt = $pdo->prepare("
+                    UPDATE gifts 
+                    SET person_id = ?, event_id = ?, item_name = ?, category = ?, status = ?, storage_location = ?, price = ?, year_given = ? 
+                    WHERE id = ?
+                ");
+                $stmt->execute([$person_id, $event_id, $item_name, $category, $status, $location, $price, $year, $id]);
+            }
         } else {
-            // Insert new gift
             $stmt = $pdo->prepare("
-                INSERT INTO gifts (person_id, event_id, item_name, category, status, storage_location, price, year_given) 
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO gifts (person_id, event_id, item_name, category, status, storage_location, price, year_given, image_path) 
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ");
-            $stmt->execute([$person_id, $event_id, $item_name, $category, $status, $location, $price, $year]);
+            $stmt->execute([$person_id, $event_id, $item_name, $category, $status, $location, $price, $year, $imagePath]);
         }
 
         echo json_encode(['success' => true]);
@@ -270,15 +494,28 @@ if ($action === 'save_gift' || $action === 'add_gift') {
     exit;
 }
 
-// 6. DELETE GIFT
+// 8. DELETE GIFT
 if ($action === 'delete_gift') {
-    $id = (int)$_POST['id'];
-    $pdo->prepare("DELETE FROM gifts WHERE id = ?")->execute([$id]);
+    $id = (int)($_POST['id'] ?? 0);
+    if ($id > 0) {
+        $curStmt = $pdo->prepare("SELECT image_path FROM gifts WHERE id = ?");
+        $curStmt->execute([$id]);
+        $existing = $curStmt->fetch();
+
+        if (!empty($existing['image_path'])) {
+            $file = __DIR__ . '/' . $existing['image_path'];
+            if (file_exists($file)) {
+                @unlink($file);
+            }
+        }
+
+        $pdo->prepare("DELETE FROM gifts WHERE id = ?")->execute([$id]);
+    }
     echo json_encode(['success' => true]);
     exit;
 }
 
-// 7. IMPORT CSV SPREADSHEET (8-Column Support)
+// 9. IMPORT CSV
 if ($action === 'import_csv') {
     if (!isset($_FILES['csv_file']) || $_FILES['csv_file']['error'] !== UPLOAD_ERR_OK) {
         echo json_encode(['error' => 'No file uploaded or upload error.']);
@@ -291,7 +528,6 @@ if ($action === 'import_csv') {
         exit;
     }
 
-    // Sanitize headers
     $headers = fgetcsv($file);
     if (!$headers) {
         fclose($file);
@@ -307,23 +543,18 @@ if ($action === 'import_csv') {
     }
 
     $importedCount = 0;
-
-    // Allowed ENUM statuses in gifts table
     $validStatuses = ['Idea', 'Purchased', 'Wrapped', 'Given'];
 
     while (($row = fgetcsv($file)) !== false) {
         if (array_filter($row) === []) continue;
 
-        // 1. Parse Year
         $yearVal = trim($row[$map['year'] ?? -1] ?? '');
         $year = (!empty($yearVal) && is_numeric($yearVal)) ? (int)$yearVal : 2026;
 
-        // 2. Parse Person & Relationship
         $name = trim($row[$map['full_name'] ?? ($map['name'] ?? -1)] ?? '');
         $relationship = trim($row[$map['relationship'] ?? -1] ?? 'Friend');
         if (empty($relationship)) $relationship = 'Friend';
 
-        // 3. Parse Birthday
         $rawBday = trim($row[$map['birthday'] ?? ($map['birthdate'] ?? -1)] ?? '');
         $dob = null;
         $hasYear = 0;
@@ -341,10 +572,12 @@ if ($action === 'import_csv') {
             }
         }
 
-        // 4. Resolve Person
+        $rawAbroad = strtolower(trim($row[$map['abroad'] ?? ($map['is_abroad'] ?? -1)] ?? '0'));
+        $isAbroad = in_array($rawAbroad, ['1', 'true', 'yes', 'y'], true) ? 1 : 0;
+
         $personId = null;
         if (!empty($name)) {
-            $stmt = $pdo->prepare("SELECT id, relationship, birthdate FROM people WHERE LOWER(full_name) = LOWER(?)");
+            $stmt = $pdo->prepare("SELECT id, relationship, birthdate, is_abroad FROM people WHERE LOWER(full_name) = LOWER(?)");
             $stmt->execute([$name]);
             $existingPerson = $stmt->fetch();
 
@@ -363,18 +596,21 @@ if ($action === 'import_csv') {
                     $params[] = $dob;
                     $params[] = $hasYear;
                 }
+                if (isset($map['abroad']) || isset($map['is_abroad'])) {
+                    $updates[] = "is_abroad = ?";
+                    $params[] = $isAbroad;
+                }
 
                 if (!empty($updates)) {
                     $params[] = $personId;
                     $pdo->prepare("UPDATE people SET " . implode(', ', $updates) . " WHERE id = ?")->execute($params);
                 }
             } else {
-                $stmt = $pdo->prepare("INSERT INTO people (full_name, relationship, birthdate, birthdate_has_year) VALUES (?, ?, ?, ?)");
-                $stmt->execute([$name, $relationship, $dob, $hasYear]);
+                $stmt = $pdo->prepare("INSERT INTO people (full_name, relationship, birthdate, birthdate_has_year, is_abroad) VALUES (?, ?, ?, ?, ?)");
+                $stmt->execute([$name, $relationship, $dob, $hasYear, $isAbroad]);
                 $personId = $pdo->lastInsertId();
             }
 
-            // Groups Junction
             $groupStr = trim($row[$map['group'] ?? ($map['groups'] ?? -1)] ?? 'General');
             $groups = array_filter(array_map('trim', explode(',', $groupStr)));
             if (empty($groups)) $groups = ['General'];
@@ -391,7 +627,6 @@ if ($action === 'import_csv') {
             }
         }
 
-        // 5. Parse Event
         $eventTitle = trim($row[$map['event'] ?? -1] ?? '');
         $eventId = null;
 
@@ -407,7 +642,6 @@ if ($action === 'import_csv') {
             }
         }
 
-        // 6. Parse and Insert Gift
         $giftItem = trim($row[$map['gift_item'] ?? ($map['gift'] ?? ($map['item'] ?? -1))] ?? '');
         $statusRaw = ucfirst(strtolower(trim($row[$map['status'] ?? -1] ?? 'Idea')));
         $status = in_array($statusRaw, $validStatuses, true) ? $statusRaw : 'Idea';
@@ -418,49 +652,12 @@ if ($action === 'import_csv') {
         }
 
         $importedCount++;
-        
-        // Flexible parsing for missing columns:
-        $rawAbroad = strtolower(trim($row[$map['abroad'] ?? ($map['is_abroad'] ?? -1)] ?? '0'));
-        $isAbroad = in_array($rawAbroad, ['1', 'true', 'yes', 'y'], true) ? 1 : 0;
-        
-        // When checking existing person:
-        $stmt = $pdo->prepare("SELECT id, relationship, birthdate, is_abroad FROM people WHERE LOWER(full_name) = LOWER(?)");
-        $stmt->execute([$name]);
-        $existingPerson = $stmt->fetch();
-        
-        if ($existingPerson) {
-            $personId = $existingPerson['id'];
-            $updates = [];
-            $params = [];
-        
-            if (empty($existingPerson['relationship']) || $existingPerson['relationship'] === 'Friend') {
-                $updates[] = "relationship = ?";
-                $params[] = $relationship;
-            }
-            if (empty($existingPerson['birthdate']) && $dob) {
-                $updates[] = "birthdate = ?";
-                $updates[] = "birthdate_has_year = ?";
-                $params[] = $dob;
-                $params[] = $hasYear;
-            }
-            // Update abroad status if header was present in CSV
-            if (isset($map['abroad']) || isset($map['is_abroad'])) {
-                $updates[] = "is_abroad = ?";
-                $params[] = $isAbroad;
-            }
-        
-            if (!empty($updates)) {
-                $params[] = $personId;
-                $pdo->prepare("UPDATE people SET " . implode(', ', $updates) . " WHERE id = ?")->execute($params);
-            }
-        } else {
-            $stmt = $pdo->prepare("INSERT INTO people (full_name, relationship, birthdate, birthdate_has_year, is_abroad) VALUES (?, ?, ?, ?, ?)");
-            $stmt->execute([$name, $relationship, $dob, $hasYear, $isAbroad]);
-            $personId = $pdo->lastInsertId();
-        }
     }
 
     fclose($file);
     echo json_encode(['success' => true, 'imported' => $importedCount]);
     exit;
 }
+
+http_response_code(404);
+echo json_encode(['error' => 'Action not found']);

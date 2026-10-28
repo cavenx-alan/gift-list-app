@@ -75,3 +75,40 @@ body {
   border-radius: 4px;
 }
 
+/* --- Seasonal Dynamic Backgrounds & Gradients --- */
+/* --- Seasonal Dynamic Backgrounds --- */
+.bg-season-winter {
+    background: linear-gradient(135deg, #1b263b 0%, #22384c 100%) !important;
+}
+.bg-season-spring {
+    background: linear-gradient(135deg, #2d6a4f 0%, #3a7d5c 100%) !important;
+}
+.bg-season-summer {
+    background: linear-gradient(135deg, #b7094c 0%, #e05338 100%) !important;
+}
+.bg-season-autumn {
+    background: linear-gradient(135deg, #8c1d1d 0%, #b85d10 100%) !important;
+}
+
+/* --- Weather / Season Animations --- */
+@keyframes fall {
+    0% { transform: translateY(-10px) rotate(0deg); opacity: 0; }
+    50% { opacity: 0.8; }
+    100% { transform: translateY(140px) rotate(360deg); opacity: 0; }
+}
+
+.animate-weather-particle {
+    position: absolute;
+    pointer-events: none;
+    animation: fall linear infinite;
+}
+
+/* Blazing Sun Ray Animation */
+@keyframes pulse-sun {
+    0%, 100% { transform: scale(1); opacity: 0.8; }
+    50% { transform: scale(1.15); opacity: 1; }
+}
+.animate-blazing-sun {
+    animation: pulse-sun 4s ease-in-out infinite;
+}
+
