@@ -40,8 +40,16 @@
                     <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-400 text-sm">🔍</span>
                     <input type="text" x-model="search" placeholder="Search..." 
                            @focus="searchFocused = true"
+                           @input="onSearchInput()"
                            @keydown.enter="scrollToCards(); searchFocused = false; $event.target.blur();"
-                           class="pl-9 pr-4 py-2 text-sm bg-white border border-[#E3DCDB] rounded-full w-full focus:outline-none focus:ring-2 focus:ring-[#EAA23B]/60 shadow-2xs">
+                           class="pl-9 pr-8 py-2 text-sm bg-white border border-[#E3DCDB] rounded-full w-full focus:outline-none focus:ring-2 focus:ring-[#EAA23B]/60 shadow-2xs">
+                    <button x-show="search.length > 0" 
+                            @click="clearSearch()" 
+                            type="button"
+                            class="absolute inset-y-0 right-0 pr-3 flex items-center text-stone-400 hover:text-stone-600 cursor-pointer text-xs"
+                            title="Clear search">
+                        ✕
+                    </button>
                     
                     <div x-show="searchFocused && search.trim().length > 0 && searchSuggestions.length > 0" 
                          class="absolute left-0 right-0 mt-1 bg-white border border-[#ECE5D8] rounded-2xl shadow-xl max-h-60 overflow-y-auto z-50 py-1"
@@ -49,11 +57,11 @@
                         <template x-for="item in searchSuggestions" :key="item.id + '-' + item.type">
                             <div @click="selectSuggestion(item)" 
                                  class="px-4 py-2.5 text-xs hover:bg-[#FAF7F2] cursor-pointer flex items-center justify-between transition border-b border-stone-100 last:border-none">
-                                <div>
+                                <div class="truncate mr-2">
                                     <span class="font-semibold text-stone-900" x-text="item.title"></span>
                                     <span class="text-stone-400 text-[10px] ml-1.5 uppercase font-medium" x-text="`(${item.type})`"></span>
                                 </div>
-                                <span class="text-[11px] text-stone-500" x-text="item.subtitle"></span>
+                                <span class="text-[11px] text-stone-500 shrink-0" x-text="item.subtitle"></span>
                             </div>
                         </template>
                     </div>
@@ -436,21 +444,21 @@
             <div class="flex flex-wrap items-center gap-2 text-xs">
                 <span class="text-[11px] font-bold text-stone-400 tracking-wider mr-1 uppercase">FILTER:</span>
                 
-                <select x-model="filters.relationships" class="bg-white border border-[#E3DCDB] rounded-lg px-3 py-1.5 text-stone-700 focus:outline-none shadow-2xs cursor-pointer">
+                <select x-model="filters.relationships" @change="onFilterChange()" class="bg-white border border-[#E3DCDB] rounded-lg px-3 py-1.5 text-stone-700 focus:outline-none shadow-2xs cursor-pointer">
                     <option value="">All relationships</option>
                     <template x-for="rel in availableRelationships" :key="rel">
                         <option :value="rel" x-text="rel"></option>
                     </template>
                 </select>
 
-                <select x-model="filters.groups" class="bg-white border border-[#E3DCDB] rounded-lg px-3 py-1.5 text-stone-700 focus:outline-none shadow-2xs cursor-pointer">
+                <select x-model="filters.groups" @change="onFilterChange()" class="bg-white border border-[#E3DCDB] rounded-lg px-3 py-1.5 text-stone-700 focus:outline-none shadow-2xs cursor-pointer">
                     <option value="">All groups</option>
                     <template x-for="g in existingGroups" :key="g.id">
                         <option :value="g.name" x-text="g.name"></option>
                     </template>
                 </select>
 
-                <select x-model="filters.status" class="bg-white border border-[#E3DCDB] rounded-lg px-3 py-1.5 text-stone-700 focus:outline-none shadow-2xs cursor-pointer">
+                <select x-model="filters.status" @change="onFilterChange()" class="bg-white border border-[#E3DCDB] rounded-lg px-3 py-1.5 text-stone-700 focus:outline-none shadow-2xs cursor-pointer">
                     <option value="">All gift statuses</option>
                     <option value="Idea">Idea</option>
                     <option value="Purchased">Purchased</option>
@@ -559,7 +567,7 @@
                 </div>
 
                 <!-- Unfiltered Standard View -->
-                <template x-if="!hasActiveFilters">
+                <template x-if="!hasActiveFilters && (!search || !search.trim())">
                     <div class="space-y-8">
                         <template x-for="grp in displayGroups" :key="grp.title">
                             <div class="space-y-4">
@@ -647,88 +655,107 @@
                     </div>
                 </template>
 
-                <!-- Filtered Flat View -->
-                <template x-if="hasActiveFilters && filters.status !== 'unassigned'">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        <template x-for="(person, idx) in filteredPeople" :key="person.id">
-                            <div class="bg-white rounded-app border border-[#ECE5D8] p-5 shadow-2xs hover:border-[#D8CFBF] transition flex flex-col justify-between">
-                                <div>
-                                    <div class="flex justify-between items-start">
-                                        <div class="flex items-center gap-3">
-                                            <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-xs cursor-pointer"
-                                                 @click="openPersonModal(person)"
-                                                 :class="getAvatarColorClass(person.id || idx)">
-                                                <span x-text="person.full_name ? person.full_name.charAt(0).toUpperCase() : '?'"></span>
-                                            </div>
-                                            <div>
-                                                <div class="flex items-center gap-1.5">
-                                                    <h4 class="font-serif font-bold text-lg text-stone-900 leading-snug cursor-pointer hover:underline" 
-                                                        @click="openPersonModal(person)" 
-                                                        x-text="person.full_name"></h4>
-                                                    <span x-show="person.is_abroad == 1" class="text-xs" title="Abroad">✈️</span>
-                                                </div>
-                                                <span class="text-xs text-stone-500 font-medium" x-text="person.relationship || 'Friend'"></span>
-                                            </div>
-                                        </div>
-                                        <div class="flex items-center gap-1.5">
-                                            <button @click.stop="deletePerson(person.id, person.full_name)"
-                                                    title="Delete Person"
-                                                    class="w-7 h-7 rounded-full flex items-center justify-center text-stone-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer">
-                                                <svg class="w-4 h-4 stroke-current" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                                    <path d="M3 6h18"/>
-                                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
-                                                    <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                                                    <line x1="10" y1="11" x2="10" y2="17"/>
-                                                    <line x1="14" y1="11" x2="14" y2="17"/>
-                                                </svg>
-                                            </button>
-                                            <button @click="openGiftModal({ person_id: person.id })" 
-                                                    title="Add Gift"
-                                                    class="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 border border-[#ECE5D8] flex items-center justify-center shadow-2xs transition p-1 cursor-pointer">
-                                                <img src="add_gift.svg" alt="Add Gift" class="w-full h-full object-contain" onerror="this.outerHTML='🎁'">
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <div class="mt-3 flex items-center gap-1.5 text-xs text-stone-400 font-medium" x-show="person.birthdate">
-                                        <span>🎂</span>
-                                        <span x-text="formatDate(person.birthdate)"></span>
-                                    </div>
-                                    <div class="mt-3 flex flex-wrap gap-1.5">
-                                        <template x-for="grp in (person.group_names ? person.group_names.split(',') : ['General'])" :key="grp">
-                                            <span class="bg-[#F0EBE1] text-stone-600 text-[11px] font-medium px-2.5 py-0.5 rounded-full" x-text="grp.trim()"></span>
-                                        </template>
-                                    </div>
-                                </div>
+                <!-- Filtered or Search Flat View -->
+                <template x-if="(hasActiveFilters && filters.status !== 'unassigned') || (search && search.trim().length > 0)">
+                    <div class="space-y-4">
+                        <!-- Search header if searching -->
+                        <div x-show="search.trim().length > 0" class="flex items-center justify-between">
+                            <span class="text-xs text-stone-500 font-medium" x-text="`Search results for &ldquo;${search}&rdquo; (${filteredPeople.length} ${filteredPeople.length === 1 ? 'person' : 'people'})`"></span>
+                        </div>
 
-                                <div class="mt-6 pt-3 border-t border-[#F5EFE6]">
-                                    <div class="flex justify-between items-center text-xs text-stone-500 mb-2">
-                                        <span x-text="`${person.gifts ? person.gifts.length : 0} gifts · $${calculateTotalSpent(person)}`"></span>
-                                        <span class="text-stone-300 text-[10px]">▼</span>
+                        <div x-show="filteredPeople.length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <template x-for="(person, idx) in filteredPeople" :key="person.id">
+                                <div class="bg-white rounded-app border border-[#ECE5D8] p-5 shadow-2xs hover:border-[#D8CFBF] transition flex flex-col justify-between">
+                                    <div>
+                                        <div class="flex justify-between items-start">
+                                            <div class="flex items-center gap-3">
+                                                <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-xs cursor-pointer"
+                                                     @click="openPersonModal(person)"
+                                                     :class="getAvatarColorClass(person.id || idx)">
+                                                    <span x-text="person.full_name ? person.full_name.charAt(0).toUpperCase() : '?'"></span>
+                                                </div>
+                                                <div>
+                                                    <div class="flex items-center gap-1.5">
+                                                        <h4 class="font-serif font-bold text-lg text-stone-900 leading-snug cursor-pointer hover:underline" 
+                                                            @click="openPersonModal(person)" 
+                                                            x-text="person.full_name"></h4>
+                                                        <span x-show="person.is_abroad == 1" class="text-xs" title="Abroad">✈️</span>
+                                                    </div>
+                                                    <span class="text-xs text-stone-500 font-medium" x-text="person.relationship || 'Friend'"></span>
+                                                </div>
+                                            </div>
+                                            <div class="flex items-center gap-1.5">
+                                                <button @click.stop="deletePerson(person.id, person.full_name)"
+                                                        title="Delete Person"
+                                                        class="w-7 h-7 rounded-full flex items-center justify-center text-stone-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer">
+                                                    <svg class="w-4 h-4 stroke-current" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                        <path d="M3 6h18"/>
+                                                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+                                                        <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                                                        <line x1="10" y1="11" x2="10" y2="17"/>
+                                                        <line x1="14" y1="11" x2="14" y2="17"/>
+                                                    </svg>
+                                                </button>
+                                                <button @click="openGiftModal({ person_id: person.id })" 
+                                                        title="Add Gift"
+                                                        class="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 border border-[#ECE5D8] flex items-center justify-center shadow-2xs transition p-1 cursor-pointer">
+                                                    <img src="add_gift.svg" alt="Add Gift" class="w-full h-full object-contain" onerror="this.outerHTML='🎁'">
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <div class="mt-3 flex items-center gap-1.5 text-xs text-stone-400 font-medium" x-show="person.birthdate">
+                                            <span>🎂</span>
+                                            <span x-text="formatDate(person.birthdate)"></span>
+                                        </div>
+                                        <div class="mt-3 flex flex-wrap gap-1.5">
+                                            <template x-for="grp in (person.group_names ? person.group_names.split(',') : ['General'])" :key="grp">
+                                                <span class="bg-[#F0EBE1] text-stone-600 text-[11px] font-medium px-2.5 py-0.5 rounded-full" x-text="grp.trim()"></span>
+                                            </template>
+                                        </div>
                                     </div>
-                                    <div class="flex flex-wrap gap-1.5" x-show="person.gifts && person.gifts.length > 0">
-                                        <template x-for="gift in person.gifts" :key="gift.id">
-                                            <button @click="openGiftModal(gift)"
-                                                    class="px-2.5 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer border shadow-2xs"
-                                                    :class="getGiftEventStyle(gift)">
-                                                <span x-text="getGiftEventIcon(gift)"></span>
-                                                <span class="font-semibold" x-text="gift.item_name"></span>
-                                                <span class="text-[10px] opacity-75" x-text="'(' + gift.status + ')'"></span>
-                                            </button>
-                                        </template>
-                                    </div>
-                                    <div x-show="!person.gifts || person.gifts.length === 0" class="text-xs text-stone-400 italic">
-                                        No gifts added yet.
+
+                                    <div class="mt-6 pt-3 border-t border-[#F5EFE6]">
+                                        <div class="flex justify-between items-center text-xs text-stone-500 mb-2">
+                                            <span x-text="`${person.gifts ? person.gifts.length : 0} gifts · $${calculateTotalSpent(person)}`"></span>
+                                            <span class="text-stone-300 text-[10px]">▼</span>
+                                        </div>
+                                        <div class="flex flex-wrap gap-1.5" x-show="person.gifts && person.gifts.length > 0">
+                                            <template x-for="gift in person.gifts" :key="gift.id">
+                                                <button @click="openGiftModal(gift)"
+                                                        class="px-2.5 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer border shadow-2xs"
+                                                        :class="getGiftEventStyle(gift)">
+                                                    <span x-text="getGiftEventIcon(gift)"></span>
+                                                    <span class="font-semibold" x-text="gift.item_name"></span>
+                                                    <span class="text-[10px] opacity-75" x-text="'(' + gift.status + ')'"></span>
+                                                </button>
+                                            </template>
+                                        </div>
+                                        <div x-show="!person.gifts || person.gifts.length === 0" class="text-xs text-stone-400 italic">
+                                            No gifts added yet.
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
-                        </template>
+                            </template>
+                        </div>
+
+                        <!-- Empty state when no people match -->
+                        <div x-show="filteredPeople.length === 0 && (search.trim().length === 0 || filteredStash.length === 0)" 
+                             class="bg-white rounded-app border border-[#ECE5D8] p-8 text-center shadow-2xs">
+                            <div class="text-3xl mb-2">🔍</div>
+                            <h4 class="font-serif font-bold text-base text-stone-900 mb-1" x-text="search.trim().length > 0 ? 'No matching people or gifts' : 'No matching people'"></h4>
+                            <p class="text-xs text-stone-500 max-w-sm mx-auto mb-4" x-text="search.trim().length > 0 ? `We couldn't find anyone or any gifts matching &ldquo;${search}&rdquo;.` : 'No people match the selected filters.'"></p>
+                            <button @click="search.trim().length > 0 ? clearSearch() : resetFilters()" class="px-4 py-1.5 bg-[#FAF7F2] hover:bg-[#F2EDE4] border border-[#ECE5D8] rounded-full text-xs font-semibold text-stone-700 transition cursor-pointer">
+                                Clear <span x-text="search.trim().length > 0 ? 'Search' : 'Filters'"></span>
+                            </button>
+                        </div>
                     </div>
                 </template>
             </div>
 
             <!-- VIEW 2: Compact List Table View -->
             <div x-show="activeView === 'compact'" class="space-y-6">
-                <template x-if="!hasActiveFilters">
+                <!-- Unfiltered Grouped View -->
+                <template x-if="!hasActiveFilters && (!search || !search.trim())">
                     <div class="space-y-8">
                         <template x-for="grp in displayGroups" :key="grp.title">
                             <div class="space-y-3">
@@ -799,6 +826,88 @@
                                 </div>
                             </div>
                         </template>
+                    </div>
+                </template>
+
+                <!-- Filtered or Search View -->
+                <template x-if="(hasActiveFilters && filters.status !== 'unassigned') || (search && search.trim().length > 0)">
+                    <div class="space-y-4">
+                        <!-- Search header if searching -->
+                        <div x-show="search.trim().length > 0" class="flex items-center justify-between">
+                            <span class="text-xs text-stone-500 font-medium" x-text="`Search results for &ldquo;${search}&rdquo; (${filteredPeople.length} ${filteredPeople.length === 1 ? 'person' : 'people'})`"></span>
+                        </div>
+
+                        <div x-show="filteredPeople.length > 0" class="bg-white rounded-app border border-[#ECE5D8] overflow-hidden shadow-2xs">
+                            <div class="bg-[#231C18] text-white px-6 py-3.5 flex justify-between items-center text-[11px] font-bold tracking-wider uppercase">
+                                <div class="w-1/3">NAME</div>
+                                <div class="w-1/2">GIFT</div>
+                                <div class="w-1/6 text-right"></div>
+                            </div>
+
+                            <div class="divide-y divide-[#F2EDE4]">
+                                <template x-for="(person, idx) in filteredPeople" :key="person.id">
+                                    <div class="px-6 py-4 flex items-center justify-between hover:bg-[#FAF7F2]/60 transition">
+                                        <div class="w-1/3 flex items-center gap-3">
+                                            <div class="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-xs shrink-0 cursor-pointer"
+                                                 @click="openPersonModal(person)"
+                                                 :class="getAvatarColorClass(person.id || idx)">
+                                                <span x-text="person.full_name ? person.full_name.charAt(0).toUpperCase() : '?'"></span>
+                                            </div>
+                                            <div class="flex items-center gap-1.5 truncate">
+                                                <span class="font-serif font-bold text-base text-stone-900 cursor-pointer hover:underline truncate"
+                                                      @click="openPersonModal(person)"
+                                                      x-text="person.full_name"></span>
+                                                <span x-show="person.is_abroad == 1" class="text-xs">✈️</span>
+                                            </div>
+                                        </div>
+
+                                        <div class="w-1/2 flex flex-wrap gap-2 items-center">
+                                            <template x-for="gift in person.gifts" :key="gift.id">
+                                                <button @click="openGiftModal(gift)"
+                                                        class="px-3 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer border shadow-2xs"
+                                                        :class="getGiftEventStyle(gift)">
+                                                    <span x-text="getGiftEventIcon(gift)"></span>
+                                                    <span x-text="gift.item_name"></span>
+                                                </button>
+                                            </template>
+                                            <span x-show="!person.gifts || person.gifts.length === 0" class="text-xs text-stone-400 font-medium">
+                                                No gifts yet
+                                            </span>
+                                        </div>
+
+                                        <div class="w-1/6 text-right flex items-center justify-end gap-2">
+                                            <button @click.stop="deletePerson(person.id, person.full_name)"
+                                                    title="Delete Person"
+                                                    class="w-7 h-7 rounded-full flex items-center justify-center text-stone-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer">
+                                                <svg class="w-4 h-4 stroke-current" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="M3 6h18"/>
+                                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+                                                    <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                                                    <line x1="10" y1="11" x2="10" y2="17"/>
+                                                    <line x1="14" y1="11" x2="14" y2="17"/>
+                                                </svg>
+                                            </button>
+                                            <button @click="openGiftModal({ person_id: person.id })" 
+                                                    title="Add Gift"
+                                                    class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-stone-100 text-xs font-bold text-stone-900 transition cursor-pointer">
+                                                <img src="add_gift.svg" alt="" class="w-6 h-6 object-contain" onerror="this.outerHTML='🎁'">
+                                            </button>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- Empty state -->
+                        <div x-show="filteredPeople.length === 0" 
+                             class="bg-white rounded-app border border-[#ECE5D8] p-8 text-center shadow-2xs">
+                            <div class="text-3xl mb-2">🔍</div>
+                            <h4 class="font-serif font-bold text-base text-stone-900 mb-1" x-text="search.trim().length > 0 ? 'No matching people or gifts' : 'No matching people'"></h4>
+                            <p class="text-xs text-stone-500 max-w-sm mx-auto mb-4" x-text="search.trim().length > 0 ? `We couldn't find anyone or any gifts matching &ldquo;${search}&rdquo;.` : 'No people match the selected filters.'"></p>
+                            <button @click="search.trim().length > 0 ? clearSearch() : resetFilters()" class="px-4 py-1.5 bg-[#FAF7F2] hover:bg-[#F2EDE4] border border-[#ECE5D8] rounded-full text-xs font-semibold text-stone-700 transition cursor-pointer">
+                                Clear <span x-text="search.trim().length > 0 ? 'Search' : 'Filters'"></span>
+                            </button>
+                        </div>
                     </div>
                 </template>
             </div>
@@ -872,8 +981,16 @@
                 <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-400 text-sm">🔍</span>
                 <input type="text" x-model="search" placeholder="Search..."
                        @focus="searchFocused = true"
+                       @input="onSearchInput()"
                        @keydown.enter="scrollToCards(); searchFocused = false; $event.target.blur();"
-                       class="pl-9 pr-3 py-2 text-xs bg-stone-100/90 rounded-full w-full focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#EAA23B]/60 transition">
+                       class="pl-9 pr-8 py-2 text-xs bg-stone-100/90 rounded-full w-full focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#EAA23B]/60 transition">
+                <button x-show="search.length > 0" 
+                        @click="clearSearch()" 
+                        type="button"
+                        class="absolute inset-y-0 right-0 pr-3 flex items-center text-stone-400 hover:text-stone-600 cursor-pointer text-xs"
+                        title="Clear search">
+                    ✕
+                </button>
 
                 <!-- Mobile Autocomplete Suggestions (Expands Upward) -->
                 <div x-show="searchFocused && search.trim().length > 0 && searchSuggestions.length > 0" 
@@ -882,11 +999,11 @@
                     <template x-for="item in searchSuggestions" :key="item.id + '-' + item.type">
                         <div @click="selectSuggestion(item); searchFocused = false;" 
                              class="px-4 py-2.5 text-xs hover:bg-[#FAF7F2] cursor-pointer flex items-center justify-between border-b border-stone-100 last:border-none">
-                            <div>
+                            <div class="truncate mr-2">
                                 <span class="font-semibold text-stone-900" x-text="item.title"></span>
                                 <span class="text-stone-400 text-[10px] ml-1 uppercase" x-text="`(${item.type})`"></span>
                             </div>
-                            <span class="text-[11px] text-stone-500" x-text="item.subtitle"></span>
+                            <span class="text-[11px] text-stone-500 shrink-0" x-text="item.subtitle"></span>
                         </div>
                     </template>
                 </div>
@@ -1361,19 +1478,123 @@
                     if (el) el.scrollIntoView({ behavior: 'smooth' });
                 },
 
+                getPersonMatchScore(person, query) {
+                    if (!person || !person.full_name) return 0;
+                    const name = person.full_name.toLowerCase().trim();
+                    const q = (query || '').toLowerCase().trim();
+                    if (!q) return 0;
+
+                    // 1. Exact full name match
+                    if (name === q) return 1000;
+
+                    // 2. Full name starts with query
+                    if (name.startsWith(q)) return 850;
+
+                    // 3. Word-level matches (e.g. "Mr. Ric", "Aunt Lu")
+                    const words = name.split(/[\s,.\-_/]+/).filter(Boolean);
+                    if (words.some(w => w === q)) return 800; // Exact word match
+                    if (words.some(w => w.startsWith(q))) return 700; // Word starts with query
+
+                    // 4. Substring anywhere in full name
+                    if (name.includes(q)) return 400;
+
+                    return 0;
+                },
+
+                getGiftMatchScore(gift, query) {
+                    if (!gift || !gift.item_name) return 0;
+                    const item = gift.item_name.toLowerCase().trim();
+                    const q = (query || '').toLowerCase().trim();
+                    if (!q) return 0;
+
+                    if (item === q) return 250;
+                    if (item.startsWith(q)) return 200;
+                    const words = item.split(/[\s,.\-_/]+/).filter(Boolean);
+                    if (words.some(w => w === q)) return 180;
+                    if (words.some(w => w.startsWith(q))) return 150;
+                    if (item.includes(q)) return 120;
+                    if (gift.storage_location && gift.storage_location.toLowerCase().trim().includes(q)) return 90;
+
+                    return 0;
+                },
+
+                getPersonTotalScore(person, query) {
+                    const q = (query || '').toLowerCase().trim();
+                    if (!q) return 0;
+
+                    // Name matches always prioritized over any gifts/notes
+                    const nameScore = this.getPersonMatchScore(person, q);
+                    if (nameScore > 0) return nameScore;
+
+                    // Check gifts
+                    let bestGiftScore = 0;
+                    if (person.gifts && person.gifts.length > 0) {
+                        for (const g of person.gifts) {
+                            const gs = this.getGiftMatchScore(g, q);
+                            if (gs > bestGiftScore) bestGiftScore = gs;
+                        }
+                    }
+                    if (bestGiftScore > 0) return bestGiftScore;
+
+                    // Notes / relationship / group
+                    if (person.notes && person.notes.toLowerCase().includes(q)) return 80;
+                    if (person.relationship && person.relationship.toLowerCase().includes(q)) return 60;
+                    if (person.group_names && person.group_names.toLowerCase().includes(q)) return 50;
+
+                    return 0;
+                },
+
+                clearSearch() {
+                    this.search = '';
+                    this.searchFocused = false;
+                },
+
+                onSearchInput() {
+                    this.searchFocused = true;
+                    if (this.search.trim().length > 0) {
+                        this.filters = { groups: '', relationships: '', status: '' };
+                    }
+                },
+
+                onFilterChange() {
+                    if (this.search.trim().length > 0) {
+                        this.search = '';
+                        this.searchFocused = false;
+                    }
+                },
+
                 get searchSuggestions() {
                     if (!this.search || this.search.trim().length === 0) return [];
                     const q = this.search.toLowerCase().trim();
-                    const results = [];
-                    
+                    const peopleSuggestions = [];
+                    const giftSuggestions = [];
+
                     this.people.forEach(p => {
-                        if (p.full_name && p.full_name.toLowerCase().includes(q)) {
-                            results.push({ id: p.id, type: 'Person', title: p.full_name, subtitle: p.relationship || 'Friend', person: p });
+                        const nameScore = this.getPersonMatchScore(p, q);
+                        if (nameScore > 0) {
+                            peopleSuggestions.push({
+                                id: p.id,
+                                type: 'Person',
+                                title: p.full_name,
+                                subtitle: p.relationship || 'Friend',
+                                person: p,
+                                score: nameScore
+                            });
                         }
+
                         if (p.gifts) {
                             p.gifts.forEach(g => {
-                                if (g.item_name && g.item_name.toLowerCase().includes(q)) {
-                                    results.push({ id: g.id, type: 'Gift', title: g.item_name, subtitle: `For ${p.full_name} (${g.status})`, person: p, gift: g });
+                                const giftScore = this.getGiftMatchScore(g, q);
+                                if (giftScore > 0) {
+                                    giftSuggestions.push({
+                                        id: g.id,
+                                        type: 'Gift',
+                                        title: g.item_name,
+                                        subtitle: `For ${p.full_name} (${g.status})`,
+                                        person: p,
+                                        gift: g,
+                                        score: giftScore
+                                    });
                                 }
                             });
                         }
@@ -1381,19 +1602,41 @@
 
                     if (this.stash) {
                         this.stash.forEach(g => {
-                            if (g.item_name && g.item_name.toLowerCase().includes(q)) {
-                                results.push({ id: g.id, type: 'Stash Gift', title: g.item_name, subtitle: `Unassigned Stash (${g.status})`, gift: g });
+                            const stashScore = this.getGiftMatchScore(g, q);
+                            if (stashScore > 0) {
+                                giftSuggestions.push({
+                                    id: g.id,
+                                    type: 'Stash Gift',
+                                    title: g.item_name,
+                                    subtitle: `Unassigned Stash (${g.status})`,
+                                    gift: g,
+                                    score: stashScore
+                                });
                             }
                         });
                     }
 
-                    return results.slice(0, 5);
+                    // Sort people by score desc, shorter title first, then alphabetical
+                    peopleSuggestions.sort((a, b) => {
+                        if (b.score !== a.score) return b.score - a.score;
+                        if (a.title.length !== b.title.length) return a.title.length - b.title.length;
+                        return a.title.localeCompare(b.title);
+                    });
+
+                    // Sort gifts by score desc, shorter title first, then alphabetical
+                    giftSuggestions.sort((a, b) => {
+                        if (b.score !== a.score) return b.score - a.score;
+                        if (a.title.length !== b.title.length) return a.title.length - b.title.length;
+                        return a.title.localeCompare(b.title);
+                    });
+
+                    // Names prioritized: all matching people first, then gifts
+                    const results = [...peopleSuggestions, ...giftSuggestions];
+                    return results.slice(0, 10);
                 },
 
                 selectSuggestion(item) {
-                    if (item.type === 'Stash Gift') {
-                        this.filters.status = 'unassigned';
-                    }
+                    this.resetFilters();
                     this.search = item.title;
                     this.searchFocused = false;
                     this.scrollToCards();
@@ -1580,12 +1823,11 @@
                 },
 
                 get hasActiveFilters() {
-                    return !!(this.filters.groups || this.filters.relationships || this.filters.status || this.search.trim());
+                    return !!(this.filters.groups || this.filters.relationships || this.filters.status);
                 },
 
                 resetFilters() {
                     this.filters = { groups: '', relationships: '', status: '' };
-                    this.search = '';
                 },
 
                 calculateTotalSpent(person) {
@@ -1600,48 +1842,78 @@
                 },
 
                 get filteredPeople() {
-                    return this.people.filter(p => {
-                        if (this.search.trim()) {
-                            const q = this.search.toLowerCase().trim();
-                            const nameMatch = p.full_name && p.full_name.toLowerCase().includes(q);
-                            const giftMatch = p.gifts && p.gifts.some(g => 
-                                (g.item_name && g.item_name.toLowerCase().includes(q)) ||
-                                (g.storage_location && g.storage_location.toLowerCase().includes(q))
-                            );
-                            const notesMatch = p.notes && p.notes.toLowerCase().includes(q);
-                            const relMatch = p.relationship && p.relationship.toLowerCase().includes(q);
-                            if (!nameMatch && !giftMatch && !notesMatch && !relMatch) return false;
-                        }
+                    const hasSearch = !!(this.search && this.search.trim().length > 0);
+                    const hasFilters = !!(this.filters.groups || this.filters.relationships || this.filters.status);
 
-                        if (this.filters.groups) {
-                            const pGroups = p.group_names ? p.group_names.split(',').map(s => s.trim()) : ['General'];
-                            if (!pGroups.includes(this.filters.groups)) return false;
-                        }
+                    if (hasSearch) {
+                        // Searching with search bar ignores filters
+                        const q = this.search.toLowerCase().trim();
+                        const scored = [];
 
-                        if (this.filters.relationships) {
-                            if ((p.relationship || 'Friend') !== this.filters.relationships) return false;
-                        }
-
-                        if (this.filters.status) {
-                            if (this.filters.status === 'unassigned') return false;
-                            if (this.filters.status === 'no_gifts') {
-                                if (p.gifts && p.gifts.length > 0) return false;
-                            } else {
-                                if (!p.gifts || !p.gifts.some(g => g.status === this.filters.status)) return false;
+                        this.people.forEach(p => {
+                            const score = this.getPersonTotalScore(p, q);
+                            if (score > 0) {
+                                scored.push({ person: p, score: score });
                             }
-                        }
+                        });
 
-                        return true;
-                    });
+                        // Prioritize names first, exact matches, then shorter names, then alphabetical
+                        scored.sort((a, b) => {
+                            if (b.score !== a.score) return b.score - a.score;
+                            const aName = (a.person.full_name || '');
+                            const bName = (b.person.full_name || '');
+                            if (aName.length !== bName.length) return aName.length - bName.length;
+                            return aName.localeCompare(bName);
+                        });
+
+                        return scored.map(item => item.person);
+                    }
+
+                    if (hasFilters) {
+                        // Filtering with filters ignores search
+                        return this.people.filter(p => {
+                            if (this.filters.groups) {
+                                const pGroups = p.group_names ? p.group_names.split(',').map(s => s.trim()) : ['General'];
+                                if (!pGroups.includes(this.filters.groups)) return false;
+                            }
+
+                            if (this.filters.relationships) {
+                                if ((p.relationship || 'Friend') !== this.filters.relationships) return false;
+                            }
+
+                            if (this.filters.status) {
+                                if (this.filters.status === 'unassigned') return false;
+                                if (this.filters.status === 'no_gifts') {
+                                    if (p.gifts && p.gifts.length > 0) return false;
+                                } else {
+                                    if (!p.gifts || !p.gifts.some(g => g.status === this.filters.status)) return false;
+                                }
+                            }
+
+                            return true;
+                        });
+                    }
+
+                    return this.people;
                 },
 
                 get filteredStash() {
-                    if (!this.search.trim()) return this.stash || [];
+                    if (!this.search || !this.search.trim()) return this.stash || [];
                     const q = this.search.toLowerCase().trim();
-                    return (this.stash || []).filter(g => 
-                        (g.item_name && g.item_name.toLowerCase().includes(q)) ||
-                        (g.storage_location && g.storage_location.toLowerCase().includes(q))
-                    );
+                    const scored = [];
+                    (this.stash || []).forEach(g => {
+                        const score = this.getGiftMatchScore(g, q);
+                        if (score > 0) {
+                            scored.push({ gift: g, score: score });
+                        }
+                    });
+                    scored.sort((a, b) => {
+                        if (b.score !== a.score) return b.score - a.score;
+                        const aName = a.gift.item_name || '';
+                        const bName = b.gift.item_name || '';
+                        return aName.localeCompare(bName);
+                    });
+                    return scored.map(item => item.gift);
                 },
 
                 calculateStashTotal() {
@@ -1670,38 +1942,64 @@
 
                 getGiftsByStatus(status) {
                     const list = [];
-                    const q = this.search.toLowerCase().trim();
+                    const hasSearch = !!(this.search && this.search.trim().length > 0);
+                    const q = (this.search || '').toLowerCase().trim();
+
                     const matchesSearch = (item, recipientName) => {
-                        if (!q) return true;
+                        if (!hasSearch) return true;
                         return (item.item_name && item.item_name.toLowerCase().includes(q)) ||
                                (recipientName && recipientName.toLowerCase().includes(q)) ||
                                (item.storage_location && item.storage_location.toLowerCase().includes(q));
                     };
 
+                    if (hasSearch) {
+                        // Search ignores filters
+                        this.people.forEach(p => {
+                            if (p.gifts) {
+                                p.gifts.filter(g => g.status === status).forEach(g => {
+                                    if (matchesSearch(g, p.full_name)) {
+                                        list.push({ ...g, recipient_name: p.full_name });
+                                    }
+                                });
+                            }
+                        });
+
+                        if (this.stash) {
+                            this.stash.filter(g => g.status === status).forEach(g => {
+                                if (matchesSearch(g, 'Unassigned Stash')) {
+                                    list.push({ ...g, recipient_name: '📦 Unassigned Stash' });
+                                }
+                            });
+                        }
+                        return list;
+                    }
+
+                    // Filter mode
                     if (this.filters.status === 'unassigned') {
                         (this.stash || []).filter(g => g.status === status).forEach(g => {
-                            if (matchesSearch(g, 'Unassigned Stash')) {
-                                list.push({ ...g, recipient_name: '📦 Unassigned Stash' });
-                            }
+                            list.push({ ...g, recipient_name: '📦 Unassigned Stash' });
                         });
                         return list;
                     }
 
                     this.people.forEach(p => {
+                        if (this.filters.relationships && (p.relationship || 'Friend') !== this.filters.relationships) {
+                            return;
+                        }
+                        if (this.filters.groups) {
+                            const pGroups = p.group_names ? p.group_names.split(',').map(s => s.trim()) : ['General'];
+                            if (!pGroups.includes(this.filters.groups)) return;
+                        }
                         if (p.gifts) {
                             p.gifts.filter(g => g.status === status).forEach(g => {
-                                if (matchesSearch(g, p.full_name)) {
-                                    list.push({ ...g, recipient_name: p.full_name });
-                                }
+                                list.push({ ...g, recipient_name: p.full_name });
                             });
                         }
                     });
 
-                    if (!this.filters.status && this.stash) {
+                    if (!this.filters.status && !this.filters.relationships && !this.filters.groups && this.stash) {
                         this.stash.filter(g => g.status === status).forEach(g => {
-                            if (matchesSearch(g, 'Unassigned Stash')) {
-                                list.push({ ...g, recipient_name: '📦 Unassigned Stash' });
-                            }
+                            list.push({ ...g, recipient_name: '📦 Unassigned Stash' });
                         });
                     }
 
