@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <title>Anj's Gift Manager</title>
 
     <!-- App Favicon & Apple Touch Icons -->
@@ -13,7 +15,28 @@
     <link rel="manifest" href="site.webmanifest">
 
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="styles.css?v=8">
+    <link rel="stylesheet" href="styles.css?v=10">
+    <style>
+        html, body {
+            touch-action: manipulation;
+            -webkit-text-size-adjust: 100%;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-x: none;
+        }
+        @media screen and (max-width: 768px) {
+            html body input,
+            html body select,
+            html body textarea {
+                font-size: 16px !important;
+            }
+        }
+    </style>
+    <script>
+        // Prevent pinch-to-zoom on iOS Safari / Web App
+        document.addEventListener('gesturestart', function(e) {
+            e.preventDefault();
+        }, { passive: false });
+    </script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 <body class="min-h-screen antialiased text-[#1C1917]" x-data="giftApp()" x-init="fetchData()">
@@ -983,7 +1006,7 @@
                        @focus="searchFocused = true"
                        @input="onSearchInput()"
                        @keydown.enter="scrollToCards(); searchFocused = false; $event.target.blur();"
-                       class="pl-9 pr-8 py-2 text-xs bg-stone-100/90 rounded-full w-full focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#EAA23B]/60 transition">
+                       class="pl-9 pr-8 py-1.5 text-base bg-stone-100/90 rounded-full w-full focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#EAA23B]/60 transition">
                 <button x-show="search.length > 0" 
                         @click="clearSearch()" 
                         type="button"
