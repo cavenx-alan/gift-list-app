@@ -101,6 +101,14 @@ select,
   border-radius: 4px;
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* --- Seasonal Dynamic Backgrounds & Gradients --- */
 /* --- Seasonal Dynamic Backgrounds --- */
 .bg-season-winter {

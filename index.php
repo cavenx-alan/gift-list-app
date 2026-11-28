@@ -15,7 +15,7 @@
     <link rel="manifest" href="site.webmanifest">
 
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="styles.css?v=10">
+    <link rel="stylesheet" href="styles.css?v=11">
     <style>
         html, body {
             touch-action: manipulation;
@@ -209,44 +209,29 @@
 
             <!-- Right Spotlight: Upcoming Birthdays (Full Person Card Presentation) -->
             <div x-show="showBirthdays" class="bg-white rounded-app border border-[#ECE5D8] p-5 flex flex-col justify-between shadow-2xs">
-                <div>
-                    <!-- Spotlight Header with Pager & View Switcher -->
-                    <div class="flex justify-between items-center mb-3">
-                        <div class="flex items-center gap-2">
-                            <h3 class="font-serif font-bold text-stone-900 text-sm flex items-center gap-1.5">
+                <div class="min-w-0">
+                    <!-- Spotlight Header with View Switcher -->
+                    <div class="flex justify-between items-center gap-2 mb-3">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <h3 class="font-serif font-bold text-stone-900 text-[13px] sm:text-sm flex items-center gap-1 whitespace-nowrap truncate">
                                 <span>🎂</span> Upcoming Birthdays
                             </h3>
-                            <span class="text-[10px] uppercase font-bold tracking-wider text-amber-800 bg-[#FFF6E7] border border-[#F8E0B7] px-2 py-0.5 rounded-full"
-                                  x-text="`${upcomingBirthdays.length} in next 3 mos`"></span>
+                            <span class="text-[10px] font-bold tracking-wide text-amber-800 bg-[#FFF6E7] border border-[#F8E0B7] px-2 py-0.5 rounded-full whitespace-nowrap shrink-0"
+                                  x-text="`${upcomingBirthdays.length} · Next 3m`"></span>
                         </div>
 
-                        <!-- Pager controls if multiple birthdays in deck mode -->
-                        <div class="flex items-center gap-1" x-show="upcomingBirthdays.length > 1">
-                            <!-- Toggle Deck vs List view -->
-                            <div class="flex items-center bg-stone-100 p-0.5 rounded-lg mr-1 text-[11px]">
-                                <button type="button" 
-                                        @click="birthdayViewMode = 'deck'" 
-                                        :class="birthdayViewMode === 'deck' ? 'bg-white shadow-2xs text-stone-900 font-bold' : 'text-stone-400 hover:text-stone-700'"
-                                        class="px-2 py-0.5 rounded-md transition cursor-pointer"
-                                        title="Single Card View">Card</button>
-                                <button type="button" 
-                                        @click="birthdayViewMode = 'list'" 
-                                        :class="birthdayViewMode === 'list' ? 'bg-white shadow-2xs text-stone-900 font-bold' : 'text-stone-400 hover:text-stone-700'"
-                                        class="px-2 py-0.5 rounded-md transition cursor-pointer"
-                                        title="List All Cards">All</button>
-                            </div>
-
-                            <template x-if="birthdayViewMode === 'deck'">
-                                <div class="flex items-center gap-1">
-                                    <button @click="prevBirthday()" 
-                                            class="w-6 h-6 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-600 font-bold transition cursor-pointer"
-                                            title="Previous Birthday">‹</button>
-                                    <span class="text-[11px] font-semibold text-stone-500" x-text="`${birthdayIndex + 1}/${upcomingBirthdays.length}`"></span>
-                                    <button @click="nextBirthday()" 
-                                            class="w-6 h-6 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-600 font-bold transition cursor-pointer"
-                                            title="Next Birthday">›</button>
-                                </div>
-                            </template>
+                        <!-- Toggle Deck vs List view -->
+                        <div class="flex items-center bg-stone-100 p-0.5 rounded-lg text-[11px] shrink-0" x-show="upcomingBirthdays.length > 1">
+                            <button type="button" 
+                                    @click="birthdayViewMode = 'deck'; $nextTick(() => scrollToBirthday(birthdayIndex, false))" 
+                                    :class="birthdayViewMode === 'deck' ? 'bg-white shadow-2xs text-stone-900 font-bold' : 'text-stone-400 hover:text-stone-700'"
+                                    class="px-2 py-0.5 rounded-md transition cursor-pointer"
+                                    title="Single Card View">Card</button>
+                            <button type="button" 
+                                    @click="birthdayViewMode = 'list'" 
+                                    :class="birthdayViewMode === 'list' ? 'bg-white shadow-2xs text-stone-900 font-bold' : 'text-stone-400 hover:text-stone-700'"
+                                    class="px-2 py-0.5 rounded-md transition cursor-pointer"
+                                    title="List All Cards">All</button>
                         </div>
                     </div>
 
@@ -256,144 +241,146 @@
                         <div>No birthdays in the next 3 months.</div>
                     </div>
 
-                    <!-- DECK / CAROUSEL MODE (Single Full Card) -->
-                    <template x-if="upcomingBirthdays.length > 0 && birthdayViewMode === 'deck' && currentBirthdayItem">
-                        <div class="bg-[#FAF7F2] rounded-2xl border border-[#F2ECE3] p-4 flex flex-col justify-between transition-all">
-                            <!-- Countdown & Urgency Banner -->
-                            <div class="mb-3 flex items-center justify-between pb-2.5 border-b border-[#ECE5D8]">
-                                <div class="flex items-center gap-2">
-                                    <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full"
-                                          :class="currentBirthdayItem.daysUntil === 0 
-                                            ? 'bg-rose-100 text-rose-800 border border-rose-300 animate-pulse font-bold' 
-                                            : (currentBirthdayItem.daysUntil <= 7 
-                                                ? 'bg-amber-100 text-amber-900 border border-amber-300 font-semibold' 
-                                                : 'bg-stone-100 text-stone-700 border border-stone-200')">
-                                        <span x-text="currentBirthdayItem.daysUntil === 0 ? '🎉 Today!' : (currentBirthdayItem.daysUntil === 1 ? '🎂 Tomorrow!' : `🎂 In ${currentBirthdayItem.daysUntil} days`)"></span>
-                                    </span>
-                                    <span class="text-xs text-stone-500 font-medium" 
-                                          x-text="currentBirthdayItem.formattedDate + (currentBirthdayItem.turningAge ? ` · turning ${currentBirthdayItem.turningAge}` : '')"></span>
-                                </div>
-                                <span x-show="currentBirthdayItem.hasGift" class="text-[10px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-                                    🎁 Gift Set
-                                </span>
-                                <span x-show="!currentBirthdayItem.hasGift" class="text-[10px] font-semibold text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded-full">
-                                    ⚠️ Needs Gift
-                                </span>
-                            </div>
-
-                            <!-- Main Card Presentation Header -->
-                            <div class="flex justify-between items-start">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-xs cursor-pointer shrink-0"
-                                         @click="openPersonModal(currentBirthdayItem.person)"
-                                         :class="getAvatarColorClass(currentBirthdayItem.person.id)">
-                                        <span x-text="currentBirthdayItem.person.full_name ? currentBirthdayItem.person.full_name.charAt(0).toUpperCase() : '?'"></span>
-                                    </div>
-                                    <div class="truncate">
-                                        <div class="flex items-center gap-1.5 truncate">
-                                            <h4 class="font-serif font-bold text-base sm:text-lg text-stone-900 leading-snug cursor-pointer hover:underline truncate" 
-                                                @click="openPersonModal(currentBirthdayItem.person)" 
-                                                x-text="currentBirthdayItem.person.full_name"></h4>
-                                            <span x-show="currentBirthdayItem.person.is_abroad == 1" class="text-xs shrink-0" title="Abroad">✈️</span>
+                    <!-- DECK / CAROUSEL MODE (Horizontal CSS Scroll-Snap Track) -->
+                    <div x-show="upcomingBirthdays.length > 0 && birthdayViewMode === 'deck'">
+                        <div x-ref="birthdayTrack"
+                             @scroll.passive="onBirthdayScroll($event)"
+                             @mousedown="startBirthdayDrag($event)"
+                             @mousemove.window="onBirthdayDrag($event)"
+                             @mouseup.window="endBirthdayDrag()"
+                             @click.capture="if (birthdayDragMoved) { $event.stopPropagation(); $event.preventDefault(); birthdayDragMoved = false; }"
+                             class="flex overflow-x-auto snap-x snap-mandatory no-scrollbar gap-3 select-none"
+                             :class="isDraggingBirthday ? 'cursor-grabbing' : 'cursor-grab'">
+                            <template x-for="(item, idx) in upcomingBirthdays" :key="item.person.id">
+                                <div class="w-full shrink-0 snap-center snap-always bg-[#FAF7F2] rounded-2xl border border-[#F2ECE3] p-4 flex flex-col justify-between">
+                                    <div>
+                                        <!-- Top Metadata Strip (Single Line) -->
+                                        <div class="mb-3 flex items-center justify-between gap-1.5 pb-2.5 border-b border-[#ECE5D8] flex-nowrap">
+                                            <div class="flex items-center gap-1.5 min-w-0">
+                                                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0"
+                                                      :class="item.daysUntil === 0 
+                                                        ? 'bg-rose-100 text-rose-800 border border-rose-300 animate-pulse font-bold' 
+                                                        : (item.daysUntil <= 7 
+                                                            ? 'bg-amber-100 text-amber-900 border border-amber-300 font-semibold' 
+                                                            : 'bg-stone-100 text-stone-700 border border-stone-200')">
+                                                    <span x-text="item.daysUntil === 0 ? '🎉 Today!' : (item.daysUntil === 1 ? '🎂 Tomorrow' : `In ${item.daysUntil}d`)"></span>
+                                                </span>
+                                                <span class="text-[11px] text-stone-500 font-medium whitespace-nowrap truncate" 
+                                                      x-text="item.formattedDate + (item.turningAge ? ` · Age ${item.turningAge}` : '')"></span>
+                                            </div>
+                                            <span x-show="item.hasGift" class="text-[10px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
+                                                🎁 Gift Set
+                                            </span>
+                                            <span x-show="!item.hasGift" class="text-[10px] font-semibold text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
+                                                ⚠️ Needs Gift
+                                            </span>
                                         </div>
-                                        <span class="text-xs text-stone-500 font-medium" x-text="currentBirthdayItem.person.relationship || 'Friend'"></span>
+
+                                        <!-- Main Card Presentation Header -->
+                                        <div class="flex justify-between items-start gap-2">
+                                            <div class="flex items-center gap-3 min-w-0">
+                                                <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-xs cursor-pointer hover:opacity-90 transition shrink-0"
+                                                     @click="openPersonModal(item.person)"
+                                                     :class="getAvatarColorClass(item.person.id)">
+                                                    <span x-text="item.person.full_name ? item.person.full_name.charAt(0).toUpperCase() : '?'"></span>
+                                                </div>
+                                                <div class="min-w-0">
+                                                    <div class="flex items-center gap-1.5 min-w-0">
+                                                        <h4 class="font-serif font-bold text-base sm:text-lg text-stone-900 leading-snug cursor-pointer hover:underline truncate" 
+                                                            @click="openPersonModal(item.person)" 
+                                                            x-text="item.person.full_name"></h4>
+                                                        <span x-show="item.person.is_abroad == 1" class="text-xs shrink-0" title="Abroad">✈️</span>
+                                                    </div>
+                                                    <span class="text-xs text-stone-500 font-medium" x-text="item.person.relationship || 'Friend'"></span>
+                                                </div>
+                                            </div>
+                                            <div class="flex items-center gap-1.5 shrink-0">
+                                                <button @click="openGiftModal({ person_id: item.person.id, forBirthday: true })" 
+                                                        title="Add Birthday Gift"
+                                                        class="w-8 h-8 rounded-full bg-white hover:bg-amber-50 border border-[#ECE5D8] flex items-center justify-center shadow-2xs transition p-1 cursor-pointer">
+                                                    <img src="add_gift.svg" alt="Add Gift" class="w-full h-full object-contain" onerror="this.outerHTML='🎁'">
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <!-- Birthdate and Groups -->
+                                        <div class="mt-2.5 flex flex-wrap gap-1.5">
+                                            <template x-for="gName in (item.person.group_names ? item.person.group_names.split(',') : ['General'])" :key="gName">
+                                                <span class="bg-[#ECE5D8] text-stone-700 text-[10px] font-medium px-2 py-0.5 rounded-full" x-text="gName.trim()"></span>
+                                            </template>
+                                        </div>
+                                    </div>
+
+                                    <!-- Gifts Section (Same as Main Cards) -->
+                                    <div class="mt-4 pt-3 border-t border-[#ECE5D8]">
+                                        <div class="flex justify-between items-center text-xs text-stone-500 mb-2">
+                                            <span class="font-medium" x-text="`${item.person.gifts ? item.person.gifts.length : 0} gift${(item.person.gifts ? item.person.gifts.length : 0) === 1 ? '' : 's'} assigned · $${calculateTotalSpent(item.person)}`"></span>
+                                            <button @click="openGiftModal({ person_id: item.person.id, forBirthday: true })"
+                                                    class="text-[11px] font-semibold text-amber-700 hover:text-amber-800 hover:underline cursor-pointer">
+                                                + Add Gift
+                                            </button>
+                                        </div>
+                                        <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1" x-show="item.person.gifts && item.person.gifts.length > 0">
+                                            <template x-for="gift in item.person.gifts" :key="gift.id">
+                                                <button @click="openGiftModal(gift)"
+                                                        class="px-2.5 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer border shadow-2xs"
+                                                        :class="getGiftEventStyle(gift)">
+                                                    <span x-text="getGiftEventIcon(gift)"></span>
+                                                    <span class="font-semibold" x-text="gift.item_name"></span>
+                                                    <span class="text-[10px] opacity-75" x-text="'(' + gift.status + ')'"></span>
+                                                </button>
+                                            </template>
+                                        </div>
+                                        <div x-show="!item.person.gifts || item.person.gifts.length === 0" class="text-xs text-stone-400 italic py-1">
+                                            No gifts added yet.
+                                        </div>
                                     </div>
                                 </div>
-                                <div class="flex items-center gap-1.5 shrink-0 pl-2">
-                                    <button @click.stop="deletePerson(currentBirthdayItem.person.id, currentBirthdayItem.person.full_name)"
-                                            title="Delete Person"
-                                            class="w-7 h-7 rounded-full flex items-center justify-center text-stone-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer">
-                                        <svg class="w-4 h-4 stroke-current" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                            <path d="M3 6h18"/>
-                                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
-                                            <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-                                            <line x1="10" y1="11" x2="10" y2="17"/>
-                                            <line x1="14" y1="11" x2="14" y2="17"/>
-                                        </svg>
-                                    </button>
-                                    <button @click="openGiftModal({ person_id: currentBirthdayItem.person.id, forBirthday: true })" 
-                                            title="Add Birthday Gift"
-                                            class="w-8 h-8 rounded-full bg-white hover:bg-amber-50 border border-[#ECE5D8] flex items-center justify-center shadow-2xs transition p-1 cursor-pointer">
-                                        <img src="add_gift.svg" alt="Add Gift" class="w-full h-full object-contain" onerror="this.outerHTML='🎁'">
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Birthdate and Groups -->
-                            <div class="mt-2.5 flex flex-wrap gap-1.5">
-                                <template x-for="gName in (currentBirthdayItem.person.group_names ? currentBirthdayItem.person.group_names.split(',') : ['General'])" :key="gName">
-                                    <span class="bg-[#ECE5D8] text-stone-700 text-[10px] font-medium px-2 py-0.5 rounded-full" x-text="gName.trim()"></span>
-                                </template>
-                            </div>
-
-                            <!-- Gifts Section (Same as Main Cards) -->
-                            <div class="mt-4 pt-3 border-t border-[#ECE5D8]">
-                                <div class="flex justify-between items-center text-xs text-stone-500 mb-2">
-                                    <span class="font-medium" x-text="`${currentBirthdayItem.person.gifts ? currentBirthdayItem.person.gifts.length : 0} gift${(currentBirthdayItem.person.gifts ? currentBirthdayItem.person.gifts.length : 0) === 1 ? '' : 's'} assigned · $${calculateTotalSpent(currentBirthdayItem.person)}`"></span>
-                                    <button @click="openGiftModal({ person_id: currentBirthdayItem.person.id, forBirthday: true })"
-                                            class="text-[11px] font-semibold text-amber-700 hover:text-amber-800 hover:underline cursor-pointer">
-                                        + Add Gift
-                                    </button>
-                                </div>
-                                <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1" x-show="currentBirthdayItem.person.gifts && currentBirthdayItem.person.gifts.length > 0">
-                                    <template x-for="gift in currentBirthdayItem.person.gifts" :key="gift.id">
-                                        <button @click="openGiftModal(gift)"
-                                                class="px-2.5 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer border shadow-2xs"
-                                                :class="getGiftEventStyle(gift)">
-                                            <span x-text="getGiftEventIcon(gift)"></span>
-                                            <span class="font-semibold" x-text="gift.item_name"></span>
-                                            <span class="text-[10px] opacity-75" x-text="'(' + gift.status + ')'"></span>
-                                        </button>
-                                    </template>
-                                </div>
-                                <div x-show="!currentBirthdayItem.person.gifts || currentBirthdayItem.person.gifts.length === 0" class="text-xs text-stone-400 italic py-1">
-                                    No gifts added yet.
-                                </div>
-                            </div>
+                            </template>
                         </div>
-                    </template>
+                    </div>
 
                     <!-- LIST / ALL MODE (All Full Cards Stacked) -->
                     <template x-if="upcomingBirthdays.length > 0 && birthdayViewMode === 'list'">
                         <div class="space-y-3 max-h-72 overflow-y-auto pr-1">
                             <template x-for="(item, bIdx) in upcomingBirthdays" :key="item.person.id">
                                 <div class="bg-[#FAF7F2] rounded-2xl border border-[#F2ECE3] p-3.5 flex flex-col justify-between">
-                                    <!-- Countdown & Urgency Banner -->
-                                    <div class="mb-2.5 flex items-center justify-between pb-2 border-b border-[#ECE5D8]">
-                                        <div class="flex items-center gap-2">
-                                            <span class="text-xs font-semibold px-2 py-0.5 rounded-full"
+                                    <!-- Top Metadata Strip (Single Line) -->
+                                    <div class="mb-2.5 flex items-center justify-between gap-1.5 pb-2 border-b border-[#ECE5D8] flex-nowrap">
+                                        <div class="flex items-center gap-1.5 min-w-0">
+                                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0"
                                                   :class="item.daysUntil === 0 
                                                     ? 'bg-rose-100 text-rose-800 border border-rose-300 font-bold' 
                                                     : (item.daysUntil <= 7 
                                                         ? 'bg-amber-100 text-amber-900 border border-amber-300 font-semibold' 
                                                         : 'bg-stone-100 text-stone-700 border border-stone-200')">
-                                                <span x-text="item.daysUntil === 0 ? '🎉 Today!' : (item.daysUntil === 1 ? '🎂 Tomorrow!' : `🎂 In ${item.daysUntil}d`)"></span>
+                                                <span x-text="item.daysUntil === 0 ? '🎉 Today!' : (item.daysUntil === 1 ? '🎂 Tomorrow' : `In ${item.daysUntil}d`)"></span>
                                             </span>
-                                            <span class="text-xs text-stone-500 font-medium" 
-                                                  x-text="item.formattedDate + (item.turningAge ? ` · turning ${item.turningAge}` : '')"></span>
+                                            <span class="text-[11px] text-stone-500 font-medium whitespace-nowrap truncate" 
+                                                  x-text="item.formattedDate + (item.turningAge ? ` · Age ${item.turningAge}` : '')"></span>
                                         </div>
-                                        <span x-show="item.hasGift" class="text-[10px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.2 rounded-full">
+                                        <span x-show="item.hasGift" class="text-[10px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
                                             🎁 Gift Set
                                         </span>
-                                        <span x-show="!item.hasGift" class="text-[10px] font-semibold text-amber-700 bg-amber-100/80 px-2 py-0.2 rounded-full">
+                                        <span x-show="!item.hasGift" class="text-[10px] font-semibold text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
                                             ⚠️ Needs Gift
                                         </span>
                                     </div>
 
                                     <!-- Main Card Header -->
-                                    <div class="flex justify-between items-start">
-                                        <div class="flex items-center gap-2.5">
-                                            <div class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs shadow-xs cursor-pointer shrink-0"
+                                    <div class="flex justify-between items-start gap-2">
+                                        <div class="flex items-center gap-2.5 min-w-0">
+                                            <div class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs shadow-xs cursor-pointer hover:opacity-90 transition shrink-0"
                                                  @click="openPersonModal(item.person)"
                                                  :class="getAvatarColorClass(item.person.id)">
                                                 <span x-text="item.person.full_name ? item.person.full_name.charAt(0).toUpperCase() : '?'"></span>
                                             </div>
-                                            <div>
-                                                <div class="flex items-center gap-1.5">
-                                                    <h4 class="font-serif font-bold text-sm text-stone-900 leading-snug cursor-pointer hover:underline" 
+                                            <div class="min-w-0">
+                                                <div class="flex items-center gap-1.5 min-w-0">
+                                                    <h4 class="font-serif font-bold text-sm text-stone-900 leading-snug cursor-pointer hover:underline truncate" 
                                                         @click="openPersonModal(item.person)" 
                                                         x-text="item.person.full_name"></h4>
-                                                    <span x-show="item.person.is_abroad == 1" class="text-xs" title="Abroad">✈️</span>
+                                                    <span x-show="item.person.is_abroad == 1" class="text-xs shrink-0" title="Abroad">✈️</span>
                                                 </div>
                                                 <span class="text-[11px] text-stone-500 font-medium" x-text="item.person.relationship || 'Friend'"></span>
                                             </div>
@@ -433,15 +420,17 @@
                     </template>
                 </div>
 
-                <!-- Footer with indicator dots & quick add -->
-                <div class="pt-3 mt-2 border-t border-[#F5EFE6] text-[11px] text-stone-400 flex justify-between items-center">
-                    <div class="flex items-center gap-1.5">
+                <!-- Footer with interactive pill indicator dots & quick add -->
+                <div class="pt-3 mt-2 border-t border-[#F5EFE6] text-[11px] text-stone-400 flex justify-between items-center gap-2">
+                    <div class="flex items-center gap-1.5 min-w-0">
                         <template x-if="birthdayViewMode === 'deck' && upcomingBirthdays.length > 1">
-                            <div class="flex items-center gap-1">
+                            <div class="flex items-center gap-1.5">
                                 <template x-for="(item, idx) in upcomingBirthdays" :key="item.person.id">
-                                    <button @click="birthdayIndex = idx"
-                                            :class="idx === birthdayIndex ? 'w-4 bg-amber-500' : 'w-1.5 bg-stone-300 hover:bg-stone-400'"
-                                            class="h-1.5 rounded-full transition-all cursor-pointer"
+                                    <button type="button"
+                                            @click="scrollToBirthday(idx)"
+                                            :class="idx === birthdayIndex ? 'w-5 bg-amber-500' : 'w-1.5 bg-stone-300 hover:bg-stone-400'"
+                                            class="h-1.5 rounded-full transition-all duration-200 cursor-pointer"
+                                            :aria-label="`Show ${item.person.full_name}`"
                                             :title="item.person.full_name"></button>
                                 </template>
                             </div>
@@ -453,7 +442,7 @@
 
                     <button @click="openPersonModal()" 
                             title="Add Person / Birthday"
-                            class="px-2.5 py-1 rounded-full bg-[#EAA23B] hover:bg-[#D9922C] text-white flex items-center gap-1 font-semibold text-xs shadow-2xs transition cursor-pointer">
+                            class="px-2.5 py-1 rounded-full bg-[#EAA23B] hover:bg-[#D9922C] text-white flex items-center gap-1 font-semibold text-xs shadow-2xs transition cursor-pointer shrink-0">
                         <span>🎂+</span>
                         <span>Add Person</span>
                     </button>
@@ -1838,23 +1827,73 @@
 
                 birthdayIndex: 0,
                 birthdayViewMode: 'deck',
+                isDraggingBirthday: false,
+                birthdayDragStartX: 0,
+                birthdayDragScrollLeft: 0,
+                birthdayDragMoved: false,
 
-                prevBirthday() {
-                    if (!this.upcomingBirthdays || this.upcomingBirthdays.length === 0) return;
-                    this.birthdayIndex = (this.birthdayIndex - 1 + this.upcomingBirthdays.length) % this.upcomingBirthdays.length;
-                },
-
-                nextBirthday() {
-                    if (!this.upcomingBirthdays || this.upcomingBirthdays.length === 0) return;
-                    this.birthdayIndex = (this.birthdayIndex + 1) % this.upcomingBirthdays.length;
-                },
-
-                get currentBirthdayItem() {
-                    if (!this.upcomingBirthdays || this.upcomingBirthdays.length === 0) return null;
-                    if (this.birthdayIndex >= this.upcomingBirthdays.length) {
-                        this.birthdayIndex = 0;
+                onBirthdayScroll(e) {
+                    const el = e.target;
+                    if (!el || !el.clientWidth || this.upcomingBirthdays.length === 0) return;
+                    const gap = 12; // matches gap-3
+                    const step = el.clientWidth + gap;
+                    const idx = Math.round(el.scrollLeft / step);
+                    const clamped = Math.max(0, Math.min(this.upcomingBirthdays.length - 1, idx));
+                    if (this.birthdayIndex !== clamped) {
+                        this.birthdayIndex = clamped;
                     }
-                    return this.upcomingBirthdays[this.birthdayIndex];
+                },
+
+                scrollToBirthday(idx, smooth = true) {
+                    if (!this.upcomingBirthdays || this.upcomingBirthdays.length === 0) return;
+                    const clamped = Math.max(0, Math.min(this.upcomingBirthdays.length - 1, idx));
+                    this.birthdayIndex = clamped;
+                    const el = this.$refs.birthdayTrack;
+                    if (!el) return;
+                    const gap = 12; // matches gap-3
+                    el.scrollTo({
+                        left: clamped * (el.clientWidth + gap),
+                        behavior: smooth ? 'smooth' : 'auto'
+                    });
+                },
+
+                startBirthdayDrag(e) {
+                    if (e.button !== 0) return; // primary mouse button only
+                    const el = this.$refs.birthdayTrack;
+                    if (!el) return;
+                    this.isDraggingBirthday = true;
+                    this.birthdayDragMoved = false;
+                    this.birthdayDragStartX = e.pageX;
+                    this.birthdayDragScrollLeft = el.scrollLeft;
+                    el.style.scrollSnapType = 'none';
+                    el.style.scrollBehavior = 'auto';
+                },
+
+                onBirthdayDrag(e) {
+                    if (!this.isDraggingBirthday) return;
+                    const el = this.$refs.birthdayTrack;
+                    if (!el) return;
+                    const dx = e.pageX - this.birthdayDragStartX;
+                    if (Math.abs(dx) > 5) {
+                        this.birthdayDragMoved = true;
+                    }
+                    el.scrollLeft = this.birthdayDragScrollLeft - dx;
+                },
+
+                endBirthdayDrag() {
+                    if (!this.isDraggingBirthday) return;
+                    const el = this.$refs.birthdayTrack;
+                    this.isDraggingBirthday = false;
+                    if (el) {
+                        el.style.scrollSnapType = '';
+                        el.style.scrollBehavior = '';
+                        if (this.birthdayDragMoved) {
+                            const gap = 12;
+                            const step = el.clientWidth + gap;
+                            const nearest = Math.round(el.scrollLeft / step);
+                            this.scrollToBirthday(nearest, true);
+                        }
+                    }
                 },
 
                 get availableRelationships() {
