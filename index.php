@@ -150,21 +150,21 @@
                 
                 <div class="relative z-10 grid grid-cols-1 lg:grid-cols-4 gap-6 items-center">
                     <div class="lg:col-span-3 space-y-4">
-                        <div class="flex justify-between items-start">
-                            <div>
+                        <div class="flex justify-between items-start gap-2">
+                            <div class="min-w-0">
                                 <div class="flex items-center gap-2 mb-1">
                                     <span class="text-[10px] tracking-widest uppercase font-semibold text-amber-200 bg-black/20 px-2.5 py-0.5 rounded-full" 
                                           x-text="currentSeasonName"></span>
                                 </div>
-                                <h2 class="text-2xl sm:text-3xl font-bold font-serif tracking-tight text-white" x-text="`Christmas ${selectedYear}`"></h2>
+                                <h2 class="text-xl sm:text-3xl font-bold font-serif tracking-tight text-white whitespace-nowrap" x-text="`Christmas ${selectedYear}`"></h2>
                             </div>
-                            <div class="text-right flex items-center gap-3">
+                            <div class="text-right flex items-center gap-2 sm:gap-3 shrink-0">
                                 <div>
-                                    <div class="text-3xl sm:text-4xl font-serif text-[#F2A93B] leading-none" x-text="daysUntilChristmas"></div>
-                                    <span class="text-[11px] text-stone-200 font-medium">days away</span>
+                                    <div class="text-2xl sm:text-4xl font-serif text-[#F2A93B] leading-none" x-text="daysUntilChristmas"></div>
+                                    <span class="text-[11px] text-stone-200 font-medium whitespace-nowrap">days away</span>
                                 </div>
                                 <button @click="showBirthdays = !showBirthdays" 
-                                        class="bg-black/30 hover:bg-black/50 text-stone-200 p-2.5 rounded-xl text-xs border border-white/10 transition cursor-pointer"
+                                        class="bg-black/30 hover:bg-black/50 text-stone-200 p-2 sm:p-2.5 rounded-xl text-xs border border-white/10 transition cursor-pointer whitespace-nowrap"
                                         :title="showBirthdays ? 'Hide Birthdays Panel' : 'Show Birthdays Panel'">
                                     <span x-text="showBirthdays ? '🎂 ✕' : '🎂 👁️'"></span>
                                 </button>
@@ -329,7 +329,7 @@
                             <!-- Gifts Section (Same as Main Cards) -->
                             <div class="mt-4 pt-3 border-t border-[#ECE5D8]">
                                 <div class="flex justify-between items-center text-xs text-stone-500 mb-2">
-                                    <span class="font-medium" x-text="`${currentBirthdayItem.person.gifts ? currentBirthdayItem.person.gifts.length : 0} gifts assigned · $${calculateTotalSpent(currentBirthdayItem.person)}`"></span>
+                                    <span class="font-medium" x-text="`${currentBirthdayItem.person.gifts ? currentBirthdayItem.person.gifts.length : 0} gift${(currentBirthdayItem.person.gifts ? currentBirthdayItem.person.gifts.length : 0) === 1 ? '' : 's'} assigned · $${calculateTotalSpent(currentBirthdayItem.person)}`"></span>
                                     <button @click="openGiftModal({ person_id: currentBirthdayItem.person.id, forBirthday: true })"
                                             class="text-[11px] font-semibold text-amber-700 hover:text-amber-800 hover:underline cursor-pointer">
                                         + Add Gift
@@ -410,7 +410,7 @@
                                     <!-- Assigned Gifts -->
                                     <div class="mt-3 pt-2 border-t border-[#ECE5D8]">
                                         <div class="flex justify-between items-center text-[11px] text-stone-500 mb-1.5">
-                                            <span x-text="`${item.person.gifts ? item.person.gifts.length : 0} gifts · $${calculateTotalSpent(item.person)}`"></span>
+                                            <span x-text="`${item.person.gifts ? item.person.gifts.length : 0} gift${(item.person.gifts ? item.person.gifts.length : 0) === 1 ? '' : 's'} · $${calculateTotalSpent(item.person)}`"></span>
                                         </div>
                                         <div class="flex flex-wrap gap-1" x-show="item.person.gifts && item.person.gifts.length > 0">
                                             <template x-for="gift in item.person.gifts" :key="gift.id">
@@ -464,24 +464,24 @@
 
         <!-- Filter Row & View Switcher -->
         <div class="flex flex-wrap justify-between items-center gap-4 pt-2">
-            <div class="flex flex-wrap items-center gap-2 text-xs">
-                <span class="text-[11px] font-bold text-stone-400 tracking-wider mr-1 uppercase">FILTER:</span>
+            <div class="flex overflow-x-auto sm:flex-wrap sm:overflow-visible items-center gap-2 text-xs w-full sm:w-auto pb-1 sm:pb-0">
+                <span class="text-[11px] font-bold text-stone-400 tracking-wider mr-1 uppercase shrink-0">FILTER:</span>
                 
-                <select x-model="filters.relationships" @change="onFilterChange()" class="bg-white border border-[#E3DCDB] rounded-lg px-3 py-1.5 text-stone-700 focus:outline-none shadow-2xs cursor-pointer">
+                <select x-model="filters.relationships" @change="onFilterChange()" class="bg-white border border-[#E3DCDB] rounded-lg px-3 py-1.5 text-stone-700 focus:outline-none shadow-2xs cursor-pointer shrink-0">
                     <option value="">All relationships</option>
                     <template x-for="rel in availableRelationships" :key="rel">
                         <option :value="rel" x-text="rel"></option>
                     </template>
                 </select>
 
-                <select x-model="filters.groups" @change="onFilterChange()" class="bg-white border border-[#E3DCDB] rounded-lg px-3 py-1.5 text-stone-700 focus:outline-none shadow-2xs cursor-pointer">
+                <select x-model="filters.groups" @change="onFilterChange()" class="bg-white border border-[#E3DCDB] rounded-lg px-3 py-1.5 text-stone-700 focus:outline-none shadow-2xs cursor-pointer shrink-0">
                     <option value="">All groups</option>
                     <template x-for="g in existingGroups" :key="g.id">
                         <option :value="g.name" x-text="g.name"></option>
                     </template>
                 </select>
 
-                <select x-model="filters.status" @change="onFilterChange()" class="bg-white border border-[#E3DCDB] rounded-lg px-3 py-1.5 text-stone-700 focus:outline-none shadow-2xs cursor-pointer">
+                <select x-model="filters.status" @change="onFilterChange()" class="bg-white border border-[#E3DCDB] rounded-lg px-3 py-1.5 text-stone-700 focus:outline-none shadow-2xs cursor-pointer shrink-0">
                     <option value="">All gift statuses</option>
                     <option value="Idea">Idea</option>
                     <option value="Purchased">Purchased</option>
@@ -494,7 +494,7 @@
                 <button type="button" 
                         @click="resetFilters()" 
                         x-show="hasActiveFilters"
-                        class="px-3 py-1 rounded-full text-xs font-semibold text-white bg-[#E57373] hover:bg-[#D32F2F] shadow-xs transition-colors duration-150 whitespace-nowrap ml-auto inline-flex items-center gap-1 cursor-pointer">
+                        class="px-3 py-1 rounded-full text-xs font-semibold text-white bg-[#E57373] hover:bg-[#D32F2F] shadow-xs transition-colors duration-150 whitespace-nowrap ml-auto inline-flex items-center gap-1 cursor-pointer shrink-0">
                     <span>✕</span>
                     <span>Clear All</span>
                 </button>
@@ -518,7 +518,7 @@
         </div>
 
         <!-- Main Content Area -->
-        <main id="main-content" class="space-y-6 scroll-mt-24">
+        <main id="main-content" class="space-y-6 scroll-mt-24 min-h-[85vh] pb-32">
 
             <!-- VIEW 1: Standard Cards -->
             <div x-show="activeView === 'standard'" class="space-y-8">
@@ -651,7 +651,7 @@
 
                                             <div class="mt-6 pt-3 border-t border-[#F5EFE6]">
                                                 <div class="flex justify-between items-center text-xs text-stone-500 mb-2">
-                                                    <span x-text="`${person.gifts ? person.gifts.length : 0} gifts · $${calculateTotalSpent(person)}`"></span>
+                                                    <span x-text="`${person.gifts ? person.gifts.length : 0} gift${(person.gifts ? person.gifts.length : 0) === 1 ? '' : 's'} · $${calculateTotalSpent(person)}`"></span>
                                                     <span class="text-stone-300 text-[10px]">▼</span>
                                                 </div>
                                                 <!-- Categorized Gifts -->
@@ -739,7 +739,7 @@
 
                                     <div class="mt-6 pt-3 border-t border-[#F5EFE6]">
                                         <div class="flex justify-between items-center text-xs text-stone-500 mb-2">
-                                            <span x-text="`${person.gifts ? person.gifts.length : 0} gifts · $${calculateTotalSpent(person)}`"></span>
+                                            <span x-text="`${person.gifts ? person.gifts.length : 0} gift${(person.gifts ? person.gifts.length : 0) === 1 ? '' : 's'} · $${calculateTotalSpent(person)}`"></span>
                                             <span class="text-stone-300 text-[10px]">▼</span>
                                         </div>
                                         <div class="flex flex-wrap gap-1.5" x-show="person.gifts && person.gifts.length > 0">
@@ -972,7 +972,10 @@
     </div>
 
     <!-- Mobile Floating Bottom Interface (Search + Unified Add Button) -->
-    <div class="fixed bottom-4 left-4 right-4 sm:hidden z-50 pb-[env(safe-area-inset-bottom)]" x-data="{ openMobileAdd: false }" @click.away="openMobileAdd = false">
+    <div class="fixed bottom-4 left-4 right-4 sm:hidden z-50 transition-[bottom] duration-150"
+         :class="keyboardOffset > 0 ? 'pb-0' : 'pb-[env(safe-area-inset-bottom)]'"
+         :style="keyboardOffset > 0 ? `bottom: ${keyboardOffset + 12}px` : ''"
+         x-data="{ openMobileAdd: false }" @click.away="openMobileAdd = false">
         <!-- Popover Menu Opening Upwards -->
         <div x-show="openMobileAdd" 
              x-transition:enter="transition ease-out duration-150"
@@ -1450,6 +1453,19 @@
                 selectedGroups: ['General'],
                 search: '',
                 searchFocused: false,
+                keyboardOffset: 0,
+
+                init() {
+                    if (window.visualViewport) {
+                        const updateKeyboardOffset = () => {
+                            const vv = window.visualViewport;
+                            const offset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+                            this.keyboardOffset = offset > 50 ? Math.round(offset) : 0;
+                        };
+                        window.visualViewport.addEventListener('resize', updateKeyboardOffset);
+                        window.visualViewport.addEventListener('scroll', updateKeyboardOffset);
+                    }
+                },
                 filters: {
                     groups: '',
                     relationships: '',
